@@ -1,0 +1,22 @@
+{
+  "code": 0,
+  "message": "0",
+  "data": {
+    "bvid": "BV1Ug411c7mQ",
+    "aid": 100008,
+    "videos": 1,
+    "cid": 640,
+    "title": "UGC 付费视频",
+    "state": 0,
+    "rights": { "ugc_pay": 1 },
+    "desc": "state=0 但带 rights.ugc_pay=1 → 不公开",
+    "pic": "https://i0.hdslb.com/bfs/archive/cover8.jpg",
+    "owner": { "mid": 20008, "name": "UGCUP", "face": "" },
+    "stat": { "view": 0, "danmaku": 0, "reply": 0, "favorite": 0, "coin": 0, "share": 0, "like": 0 },
+    "duration": 200,
+    "pubdate": 1700005000,
+    "pages": [
+      { "cid": 640, "page": 1, "from": "vupload", "part": "UGC 付费视频", "duration": 200, "dimension": { "width": 1280, "height": 720, "rotate": 0 } }
+    ]
+  }
+}

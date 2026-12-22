@@ -1,0 +1,11 @@
+{
+  "font_size": 0.4,
+  "font_color": "#FFFFFF",
+  "background_alpha": 0.5,
+  "background_color": "#9C27B0",
+  "Stroke": "none",
+  "body": [
+    { "from": 0.5, "to": 2.25, "sid": 1, "location": 2, "content": "大家好" },
+    { "from": 2.5, "to": 5.0, "sid": 2, "location": 2, "content": "欢迎来到鱼游记" }
+  ]
+}

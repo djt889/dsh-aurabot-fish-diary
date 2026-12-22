@@ -1,0 +1,5 @@
+[
+  { "mid": 30001, "uname": "关注A", "face": "https://i0.hdslb.com/bfs/face/a.jpg", "sign": "A 的签名", "mtime": 1700001000, "attribute": 2, "special": 0, "tag": null },
+  { "mid": 30002, "uname": "关注B", "face": "https://i0.hdslb.com/bfs/face/b.jpg", "sign": "", "mtime": 1700001100, "attribute": 6, "special": 0, "tag": "好友" },
+  { "mid": 30003, "uname": "关注C", "face": "https://i0.hdslb.com/bfs/face/c.jpg", "sign": "C", "mtime": 1700001200, "attribute": 2, "special": 0, "tag": null }
+]

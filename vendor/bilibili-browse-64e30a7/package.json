@@ -1,0 +1,35 @@
+{
+  "name": "@aurabot-plugin/bilibili-browse",
+  "version": "1.4.0",
+  "description": "指定一个机器人按人格兴趣浏览 B 站、抖音、小红书、小黑盒和红果短剧，通过订阅推送中心分享给主人或已订阅的群聊",
+  "type": "module",
+  "license": "MIT",
+  "main": "lib/index.js",
+  "aurabot": {
+    "displayName": "网上冲浪",
+    "category": "social",
+    "capabilities": [
+      "network",
+      "filesystem",
+      "plugin-config"
+    ],
+    "minPluginVersion": "2.0.0-beta.48",
+    "api": 3,
+    "platforms": [
+      "*"
+    ],
+    "provides": ["bilibili", "platform-accounts", "bilibili-browse"],
+    "requires": ["subscriptions"],
+    "reloadOnConfig": true,
+    "panel": "./dist/panel.js"
+  },
+  "scripts": {
+    "build": "node build.mjs"
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.5",
+    "@types/react": "^19.3.3",
+    "esbuild": "^0.28.2",
+    "typescript": "^5.6.3"
+  }
+}

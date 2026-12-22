@@ -1,0 +1,18 @@
+{
+  "messages": [
+    {
+      "id": "douyin-msg-1",
+      "chatId": "peer-d",
+      "senderId": "peer-d",
+      "text": "看这个 https://www.douyin.com/video/7300000000000000001",
+      "time": 1766000001000
+    },
+    {
+      "id": "douyin-msg-own",
+      "chatId": "peer-d",
+      "senderId": "dy-self",
+      "text": "自己发出的消息不应入站",
+      "time": 1766000001001
+    }
+  ]
+}

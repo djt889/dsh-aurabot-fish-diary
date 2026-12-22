@@ -1,0 +1,87 @@
+{
+  "code": 0,
+  "message": "0",
+  "data": {
+    "page": { "num": 1, "size": 2, "count": 5, "acount": 5 },
+    "config": { "showtopic": 1, "show_up_flag": true, "read_only": false },
+    "hots": [
+      {
+        "rpid": 9001,
+        "rpid_str": "9001",
+        "oid": 100001,
+        "mid": 50001,
+        "root": 0,
+        "parent": 0,
+        "count": 1,
+        "rcount": 1,
+        "state": 0,
+        "like": 99,
+        "ctime": 1700004000,
+        "content": { "message": "热评 &lt;第三条&gt;", "members": [] },
+        "member": { "mid": "50001", "uname": "热评用户", "avatar": "https://i0.hdslb.com/bfs/face/hot.jpg" },
+        "replies": [
+          {
+            "rpid": 9002,
+            "rpid_str": "9002",
+            "root": 9001,
+            "parent": 9001,
+            "state": 0,
+            "like": 1,
+            "ctime": 1700004100,
+            "count": 0,
+            "rcount": 0,
+            "content": { "message": "楼中楼预览 A" },
+            "member": { "mid": "50002", "uname": "预览用户", "avatar": "https://i0.hdslb.com/bfs/face/prev.jpg" }
+          }
+        ]
+      }
+    ],
+    "replies": [
+      {
+        "rpid": 9101,
+        "rpid_str": "9101",
+        "oid": 100001,
+        "mid": 50003,
+        "root": 0,
+        "parent": 0,
+        "count": 3,
+        "rcount": 3,
+        "state": 0,
+        "like": 25,
+        "ctime": 1700004200,
+        "content": { "message": "多回复的楼层" },
+        "member": { "mid": "50003", "uname": "楼层用户", "avatar": "https://i0.hdslb.com/bfs/face/floor.jpg" },
+        "replies": [
+          {
+            "rpid": 9102,
+            "root": 9101,
+            "parent": 9101,
+            "state": 0,
+            "like": 2,
+            "ctime": 1700004210,
+            "count": 0,
+            "rcount": 0,
+            "content": { "message": "楼中楼预览 1" },
+            "member": { "mid": "50004", "uname": "楼中楼用户1", "avatar": "" }
+          }
+        ]
+      },
+      {
+        "rpid": 9201,
+        "rpid_str": "9201",
+        "oid": 100001,
+        "mid": 0,
+        "root": 0,
+        "parent": 0,
+        "count": 0,
+        "rcount": 0,
+        "state": 2,
+        "like": 0,
+        "ctime": 0,
+        "content": { "message": "" },
+        "member": null,
+        "replies": null
+      }
+    ]
+  }
+}

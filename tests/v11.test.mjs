@@ -1,0 +1,244 @@
+/**
+ * v1.1（2026-12-21 主人反馈）离线验收：
+ *  - 网关 autonomy 通道：只放行机器人自己 + autoAct 开 + 白名单动作；群友/主人申请仍逐条审批；投币等永不自主。
+ *  - autoact：模型决定、每日上限、最小间隔、同视频不重复、评论去重与内容把关、做完私聊主人。
+ *  - 调度间隔模式：每 N 小时一槽；失败窗口 30 分钟后重试一次；14 天前的调度记录清理。
+ *  - notify.resume 清掉该站提醒冷却。
+ */
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { createGateway, isAutonomyIntent, AUTONOMY_ACTIONS } from '../lib/gateway/index.mjs'
+import { createAutoAct, commentProblem } from '../lib/autoact/index.mjs'
+import { openStore } from '../lib/store/index.mjs'
+import { createSchedule } from '../lib/schedule/index.mjs'
+import { fakeClock } from './helpers/fakes.mjs'
+import { tempStorePath } from './fixtures/browse/fixtures.mjs'
+import { makeEnv, makeWriter, commentIntent, MEMBER, OWNER } from './fixtures/gateway/harness.mjs'
+
+const MIN = 60 * 1000
+const bj = (y, m, d, h, mi = 0) => Date.UTC(y, m - 1, d, h - 8, mi)
+
+const SELF = { platform: 'qq', userId: 'fish-self', role: 'self', autonomy: true }
+function autoIntent(over = {}) {
+  return {
+    action: 'like',
+    actor: SELF,
+    origin: { kind: 'autonomy', platform: 'fish', reason: '好看' },
+    target: { site: 'bili', kind: 'video', bvid: 'BV1xx4114111', url: 'https://www.bilibili.com/video/BV1xx4114111' },
+    accountRef: { site: 'bili', uid: '1001' },
+    idempotencyKey: 'auto-like-1',
+    autonomy: true,
+    ...over,
+  }
+}
+
+test('isAutonomyIntent：缺任一条件都不放行；白名单不含投币/弹幕/取关/回复', () => {
+  const cfg = { autoAct: true }
+  assert.equal(isAutonomyIntent(autoIntent(), 'like', cfg), true)
+  assert.equal(isAutonomyIntent(autoIntent(), 'like', { autoAct: false }), false)
+  assert.equal(isAutonomyIntent(autoIntent({ autonomy: false }), 'like', cfg), false)
+  assert.equal(isAutonomyIntent(autoIntent({ actor: { ...SELF, role: 'member' } }), 'like', cfg), false)
+  assert.equal(isAutonomyIntent(autoIntent({ actor: MEMBER }), 'like', cfg), false)
+  assert.equal(isAutonomyIntent(autoIntent({ actor: OWNER }), 'like', cfg), false)
+  assert.equal(isAutonomyIntent(autoIntent({ origin: { kind: 'group' } }), 'like', cfg), false)
+  assert.equal(isAutonomyIntent(autoIntent({ approvalId: 'job_x' }), 'like', cfg), false)
+  for (const a of ['coin', 'danmaku', 'unfollow', 'replyComment', 'share', 'dmReply']) {
+    assert.equal(AUTONOMY_ACTIONS.has(a), false, a)
+    assert.equal(isAutonomyIntent(autoIntent({ action: a }), a, cfg), false, a)
+  }
+})
+
+test('网关：autoAct 开 + 总闸 + 分项 → 自主点赞直接执行；autoAct 关 → 仍要审批；群友申请不受影响', async () => {
+  const bili = makeWriter({ like: { ok: true, receipt: { id: 'like-1' } }, comment: { ok: true, receipt: { id: 'rp-1' } } })
+  const env = await makeEnv({ writers: { bili } })
+  env.openAll()
+
+  // autoAct 关：自主意图也只能 pending
+  const r0 = await env.gateway.execute(autoIntent({ idempotencyKey: 'a0' }))
+  assert.equal(r0.status, 'pending')
+  assert.equal(bili.calls.length, 0)
+
+  env.config.autoAct = true
+  const r1 = await env.gateway.execute(autoIntent({ idempotencyKey: 'a1' }))
+  assert.equal(r1.status, 'done', JSON.stringify(r1.reason || {}))
+  assert.equal(bili.calls.length, 1)
+
+  // 分项关 → blocked，不执行
+  env.config.like = false
+  const r2 = await env.gateway.execute(autoIntent({ idempotencyKey: 'a2' }))
+  assert.equal(r2.status, 'blocked')
+  assert.equal(r2.reason.code, 'WRITE_DISABLED')
+  assert.equal(bili.calls.length, 1)
+  assert.equal(r2.fallback, undefined, '自主互动失败不走降级发言')
+
+  // 群友评论申请：autoAct 开着也要审批
+  const r3 = await env.gateway.execute(commentIntent({ idempotencyKey: 'm1' }))
+  assert.equal(r3.status, 'pending')
+  assert.equal(r3.reason.code, 'NEED_APPROVAL')
+
+  // 自主投币：永不放行
+  env.config.coinEnabled = true
+  const r4 = await env.gateway.execute(autoIntent({ action: 'coin', payload: { count: 1 }, idempotencyKey: 'a4' }))
+  assert.notEqual(r4.status, 'done')
+})
+
+function makeAutoAct({ config = {}, decision, execute } = {}) {
+  const clock = fakeClock(bj(2026, 12, 21, 10, 0))
+  const tmp = tempStorePath()
+  const store = openStore({ file: tmp.file, clock })
+  const calls = []
+  const owner = []
+  const gateway = {
+    async execute(intent) {
+      calls.push(intent)
+      return execute ? execute(intent) : { status: 'done', receipt: { id: 'r' + calls.length } }
+    },
+  }
+  const ask = async () => JSON.stringify(typeof decision === 'function' ? decision() : decision ?? { like: true, favorite: false, follow: false, comment: '', why: '画面很舒服' })
+  const notify = { async owner(input) { owner.push(input); return { notified: true } } }
+  const cfg = { autoAct: true, write: true, like: true, favorite: true, comment: true, follow: true, autoActGapMinutes: 3, ...config }
+  const autoact = createAutoAct({ config: cfg, clock, store, gateway, ask, notify })
+  return { autoact, calls, owner, clock, store, cfg }
+}
+
+const VIDEO = { site: 'bili', videoId: 'BV1ab411c7de', url: 'https://www.bilibili.com/video/BV1ab411c7de', title: '做饭视频', author: '阿鱼', authorId: '777' }
+
+test('autoact：模型说点赞就点赞并私聊主人；同一视频不重复点；间隔内不动手', async () => {
+  const t = makeAutoAct()
+  await t.store.load?.()
+  const r1 = await t.autoact.afterView(VIDEO, { summary: '一道家常菜' })
+  assert.deepEqual(r1.done.map((x) => [x.action, x.ok]), [['like', true]])
+  assert.equal(t.calls[0].autonomy, true)
+  assert.equal(t.calls[0].actor.role, 'self')
+  assert.equal(t.calls[0].origin.kind, 'autonomy')
+  assert.equal(t.owner.length, 1)
+  assert.match(t.owner[0].text, /点赞/)
+
+  // 间隔内：不动手
+  t.clock.advance(1 * MIN)
+  const r2 = await t.autoact.afterView({ ...VIDEO, videoId: 'BV1zz411c7zz', url: 'https://www.bilibili.com/video/BV1zz411c7zz' })
+  assert.equal(r2.skipped, 'gap')
+
+  // 过了间隔，同一视频：不重复点赞
+  t.clock.advance(10 * MIN)
+  const r3 = await t.autoact.afterView(VIDEO)
+  assert.equal(r3.done.length, 0)
+  assert.equal(t.calls.length, 1)
+  assert.equal(t.autoact.today().total, 1)
+})
+
+test('autoact：开关全关或总闸关 → 什么都不做，也不问模型', async () => {
+  let asked = 0
+  const t = makeAutoAct({ config: { autoAct: false }, decision: () => { asked++; return { like: true } } })
+  assert.equal((await t.autoact.afterView(VIDEO)).skipped, 'off')
+  const t2 = makeAutoAct({ config: { write: false }, decision: () => { asked++; return { like: true } } })
+  assert.equal((await t2.autoact.afterView(VIDEO)).skipped, 'off')
+  assert.equal(asked, 0)
+})
+
+test('autoact：每日上限、评论上限；坏评论不发；重复评论不发', async () => {
+  let n = 0
+  const t = makeAutoAct({
+    config: { autoActDaily: 3, autoActComments: 1, autoActGapMinutes: 1 },
+    decision: () => ({ like: true, comment: '最后那一下翻锅太帅了，学到了' + (n++ > 5 ? '' : ''), why: '好看' }),
+  })
+  const step = () => t.clock.advance(5 * MIN)
+  const vids = ['BV1aa411c7aa', 'BV1bb411c7bb', 'BV1cc411c7cc', 'BV1dd411c7dd'].map((id) => ({ ...VIDEO, videoId: id, url: 'https://www.bilibili.com/video/' + id }))
+  const r1 = await t.autoact.afterView(vids[0])
+  assert.deepEqual(r1.done.filter((x) => x.ok).map((x) => x.action).sort(), ['comment', 'like'])
+  step()
+  const r2 = await t.autoact.afterView(vids[1])
+  assert.deepEqual(r2.done.filter((x) => x.ok).map((x) => x.action), ['like'], '评论已到每日 1 条上限')
+  step()
+  const r3 = await t.autoact.afterView(vids[2])
+  assert.equal(r3.skipped, 'daily', '总数 3 已满')
+  assert.equal(t.autoact.today().total, 3)
+
+  assert.equal(commentProblem('看这里 https://x.com'), 'link')
+  assert.equal(commentProblem('@阿鱼 好看'), 'mention')
+  assert.equal(commentProblem('我是AI觉得不错'), 'self-reveal')
+  assert.equal(commentProblem('支持！'), 'empty-praise')
+  assert.equal(commentProblem('结尾那段转场处理得好自然'), '')
+})
+
+test('autoact：平台拦截后本轮停手；模型不可用就什么都不做', async () => {
+  const t = makeAutoAct({
+    decision: { like: true, favorite: true, comment: '', why: 'x' },
+    execute: () => ({ status: 'blocked', reason: { code: 'RISK_CONTROL' } }),
+  })
+  const r = await t.autoact.afterView(VIDEO)
+  assert.equal(t.calls.length, 1, '第一个被风控拦下后不再继续收藏')
+  assert.equal(r.done[0].ok, false)
+  assert.equal(t.owner.length, 0)
+
+  const t2 = makeAutoAct()
+  const a2 = createAutoAct({ config: t2.cfg, clock: t2.clock, store: t2.store, gateway: { execute: async () => { throw new Error('不该调') } } })
+  assert.equal((await a2.afterView(VIDEO)).skipped, 'no-decision')
+})
+
+function setupSchedule(config = {}, at = bj(2026, 12, 21, 9, 30)) {
+  const clock = fakeClock(at)
+  const tmp = tempStorePath()
+  const store = openStore({ file: tmp.file, clock })
+  const schedule = createSchedule({ config: { autoBrowse: true, ...config }, store, clock, bots: () => [{ platform: 'qq', id: 'bot-a', selfId: '10001', status: 'online' }] })
+  return { clock, store, schedule }
+}
+
+test('调度间隔模式：每 4 小时一槽（6 槽 × 2 站），整槽都可补跑；0 回到两窗', () => {
+  const { schedule } = setupSchedule({ browseEveryHours: 4 })
+  const plan = schedule.plan(bj(2026, 12, 21, 9, 30))
+  assert.equal(plan.length, 12)
+  const slot = plan.find((s) => s.site === 'bili' && bj(2026, 12, 21, 9, 30) >= s.startAt && bj(2026, 12, 21, 9, 30) < s.endAt)
+  assert.ok(slot)
+  assert.equal(slot.startAt, bj(2026, 12, 21, 8, 0))
+  assert.equal(slot.endAt, bj(2026, 12, 21, 12, 0))
+  const { schedule: two } = setupSchedule({ browseEveryHours: 0 })
+  assert.equal(two.plan(bj(2026, 12, 21, 9, 30)).length, 4)
+})
+
+test('调度：失败窗口 30 分钟后重试一次，第二次失败不再跑；成功的不重跑', async () => {
+  const { schedule, clock } = setupSchedule({ browseEveryHours: 4 })
+  const slot = schedule.plan(clock.now()).find((s) => s.site === 'bili' && clock.now() >= s.startAt && clock.now() < s.endAt)
+  assert.equal((await schedule.claim(slot)).claimed, true)
+  await schedule.complete(slot, { ok: false, reason: 'net' })
+  assert.equal((await schedule.claim(slot)).claimed, false, '刚失败，未到 30 分钟')
+  clock.advance(31 * MIN)
+  const again = await schedule.claim(slot)
+  assert.equal(again.claimed, true)
+  assert.equal(again.retry, true)
+  await schedule.complete(slot, { ok: false, reason: 'net' })
+  clock.advance(31 * MIN)
+  assert.equal((await schedule.claim(slot)).claimed, false, '只重试一次')
+
+  const other = schedule.plan(clock.now()).find((s) => s.site === 'douyin' && clock.now() >= s.startAt && clock.now() < s.endAt)
+  await schedule.claim(other)
+  await schedule.complete(other, { ok: true })
+  clock.advance(31 * MIN)
+  assert.equal((await schedule.claim(other)).claimed, false)
+})
+
+test('调度：14 天前的 claim 记录在下次 claim 时被清掉', async () => {
+  const { schedule, clock, store } = setupSchedule({ browseEveryHours: 4 }, bj(2026, 12, 1, 9, 0))
+  const old = schedule.plan(clock.now()).find((s) => s.site === 'bili' && clock.now() >= s.startAt && clock.now() < s.endAt)
+  await schedule.claim(old)
+  await schedule.complete(old, { ok: true })
+  clock.set(bj(2026, 12, 21, 9, 0))
+  const now = schedule.plan(clock.now()).find((s) => s.site === 'bili' && clock.now() >= s.startAt && clock.now() < s.endAt)
+  await schedule.claim(now)
+  const claims = Object.values(store.snapshot().schedule.claims)
+  assert.equal(claims.length, 1)
+  assert.ok(claims[0].windowKey.startsWith('2026-12-21'))
+})
+
+test('工单：新建时顺手清掉 30 天前的终态单，进行中的单不动', async () => {
+  const env = await makeEnv({ writers: {} })
+  const keep = await env.jobs.create({ action: 'like', actor: MEMBER, origin: { platform: 'qq', kind: 'group', chatId: 'g1' }, target: { site: 'bili', kind: 'video', bvid: 'BV1xx4114111' }, accountRef: { site: 'bili', uid: '1001' }, idempotencyKey: 'p-keep' })
+  const gone = await env.jobs.create({ action: 'like', actor: MEMBER, origin: { platform: 'qq', kind: 'group', chatId: 'g1' }, target: { site: 'bili', kind: 'video', bvid: 'BV1yy4114111' }, accountRef: { site: 'bili', uid: '1001' }, idempotencyKey: 'p-gone' })
+  await env.jobs.reject(OWNER, gone.id)
+  env.clock.advance(31 * 86400 * 1000)
+  await env.jobs.create({ action: 'like', actor: MEMBER, origin: { platform: 'qq', kind: 'group', chatId: 'g1' }, target: { site: 'bili', kind: 'video', bvid: 'BV1zz4114111' }, accountRef: { site: 'bili', uid: '1001' }, idempotencyKey: 'p-new' })
+  const ids = Object.keys(env.store.snapshot().jobs)
+  assert.equal(ids.includes(gone.id), false)
+  assert.equal(ids.includes(keep.id), true)
+  assert.equal(ids.length, 2)
+})

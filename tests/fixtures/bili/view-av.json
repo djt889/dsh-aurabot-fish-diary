@@ -1,0 +1,21 @@
+{
+  "code": 0,
+  "message": "0",
+  "data": {
+    "bvid": "BV1Av411c7mG",
+    "aid": 170001,
+    "videos": 1,
+    "cid": 170002,
+    "title": "av 号视频",
+    "state": 0,
+    "desc": "用于验证 av → 真实 BV 的规范链接",
+    "pic": "https://i0.hdslb.com/bfs/archive/av-cover.jpg",
+    "owner": { "mid": 20005, "name": "av UP", "face": "" },
+    "stat": { "view": 10, "danmaku": 0, "reply": 0, "favorite": 0, "coin": 0, "share": 0, "like": 1 },
+    "duration": 30,
+    "pubdate": 1700000900,
+    "pages": [
+      { "cid": 170002, "page": 1, "from": "vupload", "part": "av 号视频", "duration": 30, "dimension": { "width": 1280, "height": 720, "rotate": 0 } }
+    ]
+  }
+}

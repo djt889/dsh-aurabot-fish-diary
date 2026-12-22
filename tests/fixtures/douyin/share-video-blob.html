@@ -1,0 +1,12 @@
+<!doctype html>
+<!--
+  夹具：iesdouyin 分享页里没有可用的视频直链（只有 blob/相对地址），用来断言 audio() 如实返回
+  {reason:'douyin-audio-unavailable', supported:false} 而不伪造链接。人工构造。
+-->
+<html lang="zh-CN">
+<head><meta charset="utf-8"><title>周末去海边看日落 - 抖音</title></head>
+<body>
+  <div id="root"><video src="blob:https://www.iesdouyin.com/fixture-blob"></video></div>
+  <script>window._ROUTER_DATA = {"loaderData":{"video_(id)/page":{"videoInfoRes":{"item_list":[{"aweme_id":"7300000000000000001","video":{"play_addr":{"url_list":["blob:https://aweme.snssdk.com/fixture"]}}}]}}}};</script>
+</body>
+</html>

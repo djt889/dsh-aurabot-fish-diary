@@ -1,0 +1,24 @@
+<!doctype html>
+<!--
+  夹具：抖音视频详情页的纯 DOM 兜底结构（页面内没有内嵌 aweme 状态时，只靠可见节点 + og 元信息）。
+  来源：调研文档 §3.5（[data-e2e="video-desc"]、[data-e2e="user-info"] a[href*="/user/"]）人工构造，
+  不含真实用户信息；拿不到的统计/时长保持 null。
+-->
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <title>清晨的渔港 - 抖音</title>
+  <meta name="description" content="清晨五点的渔港，船刚靠岸，空气里都是海的味道">
+  <meta property="og:image" content="https://p3.douyinpic.com/aweme/fixture-dom-cover.jpeg">
+</head>
+<body>
+  <div id="root">
+    <div class="detail">
+      <div data-e2e="video-desc">清晨五点的渔港，船刚靠岸，空气里都是海的味道</div>
+      <div data-e2e="user-info">
+        <a href="https://www.douyin.com/user/MS4wLjABAAAAfixtureAuthorSecUid0001">海边的小鱼</a>
+      </div>
+    </div>
+  </div>
+</body>
+</html>

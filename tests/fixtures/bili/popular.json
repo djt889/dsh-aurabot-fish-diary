@@ -1,0 +1,48 @@
+{
+  "code": 0,
+  "message": "0",
+  "data": {
+    "list": [
+      {
+        "aid": 100001,
+        "bvid": "BV1xx411c7mD",
+        "cid": 111,
+        "pic": "http://i0.hdslb.com/bfs/archive/cover1.jpg",
+        "title": "多 P 视频标题：第一集",
+        "desc": "测试描述 &amp; 更多",
+        "state": 0,
+        "duration": 754,
+        "pubdate": 1700000000,
+        "owner": { "mid": 20001, "name": "测试UP主", "face": "https://i0.hdslb.com/bfs/face/up.jpg" },
+        "stat": { "view": 123456, "danmaku": 789, "reply": 42, "favorite": 100, "coin": 55, "share": 12, "like": 9000 },
+        "score": 1000
+      },
+      {
+        "aid": 100002,
+        "bvid": "BV1Ab411c7mE",
+        "cid": 444,
+        "pic": "https://i1.hdslb.com/bfs/archive/cover2.jpg",
+        "title": "热门第二集 &lt;测试&gt;",
+        "desc": "",
+        "state": 0,
+        "duration": 128,
+        "pubdate": 1700000500,
+        "owner": { "mid": 20002, "name": "热门UP", "face": "" },
+        "stat": { "view": 8000, "danmaku": 1, "reply": 0, "favorite": 2, "coin": 0, "share": 0, "like": 300 }
+      },
+      {
+        "aid": 100003,
+        "bvid": "BV1xx411c7mF",
+        "cid": 555,
+        "pic": "https://i2.hdslb.com/bfs/archive/cover3.jpg",
+        "title": "热门第三集",
+        "desc": "缺 stat 的条目",
+        "state": 0,
+        "duration": 60,
+        "pubdate": 1700000800,
+        "owner": { "mid": 20003, "name": "无数据UP", "face": "" },
+        "stat": {}
+      }
+    ]
+  }
+}

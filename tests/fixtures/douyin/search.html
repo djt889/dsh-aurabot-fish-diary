@@ -1,0 +1,73 @@
+<!doctype html>
+<!--
+  夹具：抖音搜索页（type=video）的 DOM 兜底结构。来源：按调研文档 §3.5 的实测选择器
+  （.search-result-card、a[href*="/video/"]、@ 与昵称分开节点、时长/时间/点赞各占节点）人工构造，
+  不是实号抓取，也不含任何真实用户信息。
+-->
+<html lang="zh-CN">
+<head><meta charset="utf-8"><title>北京秋天 - 抖音搜索</title></head>
+<body>
+  <div id="root">
+    <div class="search-page">
+      <div class="search-result-card">
+        <a class="video-link" href="//www.douyin.com/video/7300000000000000021" target="_blank">
+          <img src="https://p3.douyinpic.com/aweme/search-dom-1.jpeg" alt="">
+        </a>
+        <div class="card-text">
+          <a href="//www.douyin.com/video/7300000000000000021"><p>北京秋天散步路线推荐</p></a>
+          <div class="meta">
+            <a href="//www.douyin.com/user/MS4wLjABAAAAfixtureDomAuthor01"><span>@</span><span>京味小鹿</span></a>
+            <span>01:32</span><span>·</span><span>2天前</span>
+          </div>
+        </div>
+        <div class="like"><span>1.2万</span></div>
+      </div>
+
+      <div class="search-result-card">
+        <a class="video-link" href="https://www.douyin.com/video/7300000000000000022?previous_page=app_code_link" target="_blank">
+          <img src="https://p3.douyinpic.com/aweme/search-dom-2.jpeg" alt="">
+        </a>
+        <div class="card-text">
+          <a href="https://www.douyin.com/video/7300000000000000022"><p>胡同里的糖葫芦摊</p></a>
+          <div class="meta">
+            <a href="https://www.douyin.com/user/MS4wLjABAAAAfixtureDomAuthor02"><span>@</span><span>胡同串子</span></a>
+            <span>00:47</span><span>·</span><span>3天前</span>
+          </div>
+        </div>
+        <div class="like"><span>856</span></div>
+      </div>
+
+      <div class="search-result-card">
+        <a class="video-link" href="//www.douyin.com/video/7300000000000000021" target="_blank">
+          <img src="https://p3.douyinpic.com/aweme/search-dom-1-dup.jpeg" alt="">
+        </a>
+        <div class="card-text">
+          <a href="//www.douyin.com/video/7300000000000000021"><p>北京秋天散步路线推荐（重复卡片）</p></a>
+        </div>
+      </div>
+
+      <div class="search-result-card">
+        <a class="note-link" href="//www.douyin.com/note/7300000000000000029" target="_blank">
+          <img src="https://p3.douyinpic.com/aweme/search-dom-note.jpeg" alt="">
+        </a>
+        <div class="card-text"><p>图文笔记：北京的秋天</p></div>
+      </div>
+
+      <div class="search-result-card">
+        <a class="video-link" href="https://www.douyin.com/video/7300000000000000023" target="_blank">
+          <img src="https://p3.douyinpic.com/aweme/search-dom-3.jpeg" alt="">
+        </a>
+        <div class="card-text">
+          <a href="https://www.douyin.com/video/7300000000000000023"><p>香山红叶实拍，周末人好多</p></a>
+          <div class="meta">
+            <a href="https://www.douyin.com/user/MS4wLjABAAAAfixtureDomAuthor03"><span>@</span><span>香山脚下一棵树</span></a>
+            <span>02:05</span><span>·</span><span>5天前</span>
+          </div>
+        </div>
+        <div class="like"><span>4302</span></div>
+      </div>
+    </div>
+  </div>
+  <script>window.__SSR_DATA__ = {"note":"这不是视频数据，DOM 兜底只认可见节点"};</script>
+</body>
+</html>

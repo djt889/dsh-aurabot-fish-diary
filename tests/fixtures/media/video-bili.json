@@ -1,0 +1,15 @@
+{
+  "site": "bili",
+  "url": "https://www.bilibili.com/video/BV1xx411c7mD",
+  "bvid": "BV1xx411c7mD",
+  "title": "十分钟看懂冒泡排序",
+  "description": "用画图的方式讲冒泡排序。每轮把最大的数冒到最后。演示一个五个数的例子。",
+  "duration": 600,
+  "public": true,
+  "owner": { "name": "测试作者" },
+  "stat": { "view": 12345, "like": 678, "reply": 90 },
+  "comments": [
+    { "text": "讲得很清楚，终于懂了" },
+    { "text": "第一轮应该是 4 次比较吧" }
+  ]
+}

@@ -1,0 +1,21 @@
+{
+  "sessions": [
+    {
+      "peerId": "90001",
+      "messages": [
+        {
+          "id": "bili-msg-1",
+          "senderId": "90001",
+          "text": "帮我看看这个视频 https://www.bilibili.com/video/BV1xx411c7mD",
+          "at": 1766000000000
+        },
+        {
+          "id": "bili-msg-own",
+          "senderId": "70002",
+          "text": "这是我自己发出去的，不应入站",
+          "at": 1766000000001
+        }
+      ]
+    }
+  ]
+}

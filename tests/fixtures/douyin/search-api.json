@@ -1,0 +1,85 @@
+{
+  "status_code": 0,
+  "data": [
+    {
+      "type": 1,
+      "aweme_info": {
+        "aweme_id": "7300000000000000011",
+        "desc": "北京秋天最适合散步的胡同 #北京 #秋天",
+        "create_time": 1759200000,
+        "author": { "uid": "10011", "sec_uid": "MS4wLjABAAAAfixtureSearchAuthor01", "nickname": "胡同漫游者" },
+        "statistics": { "digg_count": 5200, "comment_count": 88, "share_count": 12, "collect_count": 301 },
+        "video": {
+          "duration": 92000,
+          "cover": { "url_list": ["https://p3.douyinpic.com/aweme/search-cover-1.jpeg"] },
+          "play_addr": { "url_list": ["https://aweme.snssdk.com/aweme/v1/playwm/?video_id=v0300search0001&ratio=720p&line=0"] }
+        },
+        "text_extra": [{ "hashtag_name": "北京" }, { "hashtag_name": "秋天" }]
+      }
+    },
+    {
+      "aweme_id": "7300000000000000012",
+      "desc": "秋天的第一杯桂花拿铁，巷子口的小店",
+      "create_time": 1759300000,
+      "author": { "uid": "10012", "sec_uid": "MS4wLjABAAAAfixtureSearchAuthor02", "nickname": "拿铁不加糖" },
+      "statistics": { "digg_count": 810, "comment_count": 19 },
+      "video": { "duration": 31000, "cover": { "url_list": ["https://p3.douyinpic.com/aweme/search-cover-2.jpeg"] } }
+    },
+    {
+      "type": 1,
+      "aweme_info": {
+        "aweme_id": "7300000000000000011",
+        "desc": "北京秋天最适合散步的胡同 #北京 #秋天",
+        "author": { "uid": "10011", "sec_uid": "MS4wLjABAAAAfixtureSearchAuthor01", "nickname": "胡同漫游者" },
+        "statistics": { "digg_count": 5200 },
+        "video": { "duration": 92000 }
+      }
+    },
+    {
+      "type": 1,
+      "aweme_info": {
+        "aweme_id": "7300000000000000013",
+        "desc": "广告：某品牌秋季新品",
+        "is_ads": 1,
+        "author": { "uid": "10013", "nickname": "品牌官方" },
+        "statistics": { "digg_count": 1 },
+        "video": { "duration": 15000 }
+      }
+    },
+    {
+      "type": 4,
+      "aweme_info": {
+        "aweme_id": "7300000000000000014",
+        "desc": "正在直播：夜游什刹海",
+        "cell_room": { "room_id": "fixture-room" },
+        "live_reason": "直播中",
+        "author": { "uid": "10014", "nickname": "夜游主播" },
+        "video": { "duration": 0 }
+      }
+    },
+    {
+      "type": 1,
+      "aweme_info": {
+        "aweme_id": "7300000000000000015",
+        "desc": "银杏大道已经黄透了 #北京",
+        "create_time": 1759400000,
+        "author": { "uid": "10015", "sec_uid": "MS4wLjABAAAAfixtureSearchAuthor03", "nickname": "银杏观察员" },
+        "statistics": { "digg_count": 3200, "comment_count": 41 },
+        "video": { "duration": 48000, "cover": { "url_list": ["https://p3.douyinpic.com/aweme/search-cover-3.jpeg"] } }
+      }
+    },
+    {
+      "type": 1,
+      "aweme_info": {
+        "aweme_id": "7300000000000000016",
+        "desc": "香山脚下的糖炒栗子",
+        "author": { "uid": "10016", "sec_uid": "MS4wLjABAAAAfixtureSearchAuthor04", "nickname": "栗子摊主" },
+        "statistics": { "digg_count": 640, "comment_count": 8 },
+        "video": { "duration": 22000 }
+      }
+    }
+  ],
+  "cursor": 7,
+  "has_more": 1,
+  "extra": { "now": 1760000000000 }
+}

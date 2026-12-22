@@ -1,0 +1,52 @@
+{
+  "code": 0,
+  "message": "0",
+  "data": {
+    "seid": "demo-seid",
+    "page": 1,
+    "pagesize": 20,
+    "numResults": 2,
+    "numPages": 1,
+    "result": [
+      {
+        "type": "video",
+        "id": 100001,
+        "aid": 100001,
+        "bvid": "BV1xx411c7mD",
+        "title": "<em class=\"keyword\">鱼</em> 游记视频一",
+        "description": "<em class=\"keyword\">鱼</em> 测试描述",
+        "pic": "//i1.hdslb.com/bfs/archive/s1.jpg",
+        "author": "搜索UP",
+        "mid": 20002,
+        "play": "1.2万",
+        "danmaku": "34",
+        "favorites": 56,
+        "like": 78,
+        "pubdate": 1700000100,
+        "duration": "12:34",
+        "tag": "鱼,测试",
+        "senddate": 1700000100,
+        "upic": "https://i1.hdslb.com/bfs/face/search-up.jpg"
+      },
+      {
+        "type": "video",
+        "id": 100002,
+        "aid": 100002,
+        "bvid": "BV1Ab411c7mE",
+        "title": "第二个搜索结果",
+        "description": "长视频",
+        "pic": "https://i1.hdslb.com/bfs/archive/s2.jpg",
+        "author": "搜索UP二",
+        "mid": 20003,
+        "play": 2300,
+        "danmaku": 12,
+        "favorites": 5,
+        "like": 20,
+        "pubdate": 1700000200,
+        "duration": "1:02:03",
+        "tag": "",
+        "upic": ""
+      }
+    ]
+  }
+}

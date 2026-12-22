@@ -1,0 +1,13 @@
+{
+  "site": "douyin",
+  "url": "https://www.douyin.com/video/7123456789012345678",
+  "videoId": "7123456789012345678",
+  "title": "路边摊的煎饼果子",
+  "description": "老板手法很熟练，加蛋加薄脆。",
+  "public": true,
+  "stat": { "view": 8800, "like": 320 },
+  "comments": [
+    { "text": "看饿了" },
+    { "text": "这个酱看起来不错" }
+  ]
+}

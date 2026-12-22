@@ -1,0 +1,19 @@
+[
+  {
+    "id_str": "900003",
+    "type": "DYNAMIC_TYPE_OPUS",
+    "modules": {
+      "module_author": { "mid": "20001", "name": "测试UP主", "face": "https://i0.hdslb.com/bfs/face/up.jpg", "pub_ts": "1700004000", "pub_action": "" },
+      "module_dynamic": {
+        "desc": null,
+        "major": {
+          "opus": {
+            "title": "专栏标题",
+            "summary": { "text": "opus 摘要文本" },
+            "pics": [{ "url": "https://i0.hdslb.com/bfs/archive/opus1.jpg" }]
+          }
+        }
+      }
+    }
+  }
+]

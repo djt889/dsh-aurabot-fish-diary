@@ -1,0 +1,19 @@
+{
+  "code": 0,
+  "message": "0",
+  "data": {
+    "quality": 32,
+    "format": "mp4",
+    "dash": {
+      "duration": 754,
+      "video": [
+        { "id": 32, "baseUrl": "https://upos-sz-mirrorcos.bilivideo.com/upgcxcode/32/video-30080-1-32.m4s", "bandwidth": 398000, "width": 852, "height": 480, "codecs": "avc1.64001E" },
+        { "id": 16, "baseUrl": "https://upos-sz-mirrorcos.bilivideo.com/upgcxcode/16/video-30080-1-16.m4s", "backupUrl": ["https://upos-sz-mirrorali.bilivideo.com/16/video.m4s"], "bandwidth": 152000, "width": 480, "height": 270, "codecs": "avc1.64001E" }
+      ],
+      "audio": [
+        { "id": 30232, "baseUrl": "https://upos-sz-mirrorcos.bilivideo.com/upgcxcode/audio-30232.m4s", "bandwidth": 128000, "codecs": "mp4a.40.2" },
+        { "id": 30216, "baseUrl": "https://upos-sz-mirrorcos.bilivideo.com/upgcxcode/audio-30216.m4s", "bandwidth": 64000, "codecs": "mp4a.40.2" }
+      ]
+    }
+  }
+}

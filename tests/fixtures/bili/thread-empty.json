@@ -1,0 +1,5 @@
+{
+  "code": 0,
+  "message": "0",
+  "data": { "page": { "num": 1, "size": 20, "count": 0 }, "root": { "rpid": 9001, "root": 0, "parent": 0, "state": 0, "like": 99, "ctime": 1700004000, "count": 0, "rcount": 0, "content": { "message": "热评" }, "member": { "mid": "50001", "uname": "热评用户", "avatar": "" } }, "replies": [] }
+}

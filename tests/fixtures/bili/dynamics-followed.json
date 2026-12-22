@@ -1,0 +1,33 @@
+[
+  {
+    "id_str": "900001",
+    "type": "DYNAMIC_TYPE_AV",
+    "modules": {
+      "module_author": { "mid": "20001", "name": "测试UP主", "face": "https://i0.hdslb.com/bfs/face/up.jpg", "pub_ts": "1700002000", "pub_action": "投稿了视频" },
+      "module_dynamic": {
+        "desc": { "text": "关注动态一" },
+        "major": {
+          "archive": { "aid": 100001, "bvid": "BV1xx411c7mD", "title": "第一集", "desc": "", "cover": "https://i0.hdslb.com/bfs/archive/cover1.jpg", "jump_url": "" }
+        }
+      }
+    }
+  },
+  {
+    "id_str": "900002",
+    "type": "DYNAMIC_TYPE_DRAW",
+    "modules": {
+      "module_author": { "mid": "30001", "name": "关注A", "face": "https://i0.hdslb.com/bfs/face/a.jpg", "pub_ts": "1700003000", "pub_action": "发了动态" },
+      "module_dynamic": {
+        "desc": { "text": "图文动态" },
+        "major": {
+          "draw": {
+            "items": [
+              { "src": "https://i0.hdslb.com/bfs/archive/d1.jpg" },
+              { "src": "https://i0.hdslb.com/bfs/archive/d2.jpg" }
+            ]
+          }
+        }
+      }
+    }
+  }
+]

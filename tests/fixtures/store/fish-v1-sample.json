@@ -1,0 +1,122 @@
+{
+  "history": {
+    "group:123": [
+      {
+        "id": "h1",
+        "at": 1797650000000,
+        "site": "bili",
+        "title": "猫猫视频",
+        "url": "https://www.bilibili.com/video/BV1xx411c7mD",
+        "author": "示例UP",
+        "bvid": "BV1xx411c7mD"
+      },
+      {
+        "id": "h2",
+        "at": 1797650001000,
+        "site": "douyin",
+        "title": "小狗狗",
+        "url": "https://www.douyin.com/video/1234567890"
+      }
+    ],
+    "owner:10001": [
+      {
+        "id": "h3",
+        "at": 1797650002000,
+        "site": "bili",
+        "title": "晚霞",
+        "url": "https://www.bilibili.com/video/BV1ab411c7mD"
+      }
+    ]
+  },
+  "jobs": {
+    "j1": {
+      "id": "j1",
+      "key": "comment|group:123|BV1xx411c7mD",
+      "source": "group:123",
+      "site": "bili",
+      "action": "comment",
+      "target": "BV1xx411c7mD",
+      "text": "好可爱",
+      "state": "pending",
+      "created": 1797650000000
+    },
+    "j2": {
+      "id": "j2",
+      "key": "like|owner:10001|BV1xx411c7mD",
+      "source": "owner:10001",
+      "site": "bili",
+      "action": "like",
+      "target": "BV1xx411c7mD",
+      "state": "done",
+      "created": 1797650000100,
+      "result": "like-1"
+    },
+    "j3": {
+      "id": "j3",
+      "key": "comment|group:123|1234567890",
+      "source": "group:123",
+      "site": "douyin",
+      "action": "comment",
+      "target": "1234567890",
+      "text": "好乖的小狗",
+      "state": "unknown",
+      "created": 1797650000200
+    },
+    "j4": {
+      "id": "j4",
+      "key": "share|owner:10001|bili",
+      "source": "owner:10001",
+      "site": "bili",
+      "action": "share",
+      "target": "group:123",
+      "state": "rejected",
+      "created": 1797650000300
+    }
+  },
+  "inbox": {
+    "in:1": "done",
+    "in:2": "processing",
+    "in:3": "unknown"
+  },
+  "diary": [
+    {
+      "id": "d1",
+      "at": 1797650000000,
+      "site": "bili",
+      "title": "猫猫视频",
+      "url": "https://www.bilibili.com/video/BV1xx411c7mD",
+      "summary": "一只橘猫趴在窗台晒太阳",
+      "robotKey": "bot-1",
+      "accountId": "1001"
+    },
+    {
+      "id": "d2",
+      "at": 1797650005000,
+      "site": "douyin",
+      "title": "小狗狗",
+      "url": "https://www.douyin.com/video/1234567890",
+      "summary": "柯基摇尾巴",
+      "robotKey": "bot-2",
+      "invalidAt": 1797650009000
+    }
+  ],
+  "scores": {
+    "猫": 0.8,
+    "狗": 0.4,
+    "机器人": -0.1
+  },
+  "seen": {
+    "bvid:BV1xx411c7mD": 1797650000000,
+    "douyin:1234567890": 1797650005000
+  },
+  "slots": {
+    "2026-12-19:morning": {
+      "site": "bili",
+      "used": true
+    }
+  },
+  "settings": {
+    "autoBrowse": false,
+    "shareLimit": 3
+  }
+}

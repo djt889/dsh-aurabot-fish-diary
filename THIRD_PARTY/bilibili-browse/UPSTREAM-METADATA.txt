@@ -1,0 +1,23 @@
+网上冲浪 1.4.0 上游元数据摘录（只作留痕，不是许可裁决）
+============================================================
+来源仓库：https://github.com/shangxueink/dsh-aurabot-qq-market-dev-plugins
+来源子树：data/modules/bilibili-browse
+固定提交：64e30a7f01c837be8959f5a122e0c0543796ec05（上游提交日期 2026-12-17）
+访问日期：2026-12-19
+
+package.json 摘录（原样字段，未改动）：
+  "name": "@aurabot-plugin/bilibili-browse"
+  "version": "1.4.0"
+  "license": "MIT"
+
+同一子树随附 LICENSE 文件（20,850 字节，439 行）标题：
+  Attribution-NonCommercial-ShareAlike 4.0 International
+SHA-256（与根 LICENSE 相同）：
+  e66c269d4819aaab34b49ef5220c4ddab6756f21bb5180761a4eb8561f2b7bbd
+
+冲突说明：
+  随附 LICENSE 正文是 CC BY-NC-SA 4.0；package.json 的 license 字段却写
+  MIT。本记录只保留两边的原始信息，不判断哪一方优先，也不删除 MIT 字段。
+  鱼游记按更严格的随附 LICENSE 正文（CC BY-NC-SA 4.0）保守履行。
+  原件：THIRD_PARTY/bilibili-browse/LICENSE 与本目录同级的
+  vendor/bilibili-browse-64e30a7/LICENSE 均为上游原样副本。

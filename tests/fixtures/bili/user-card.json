@@ -1,0 +1,18 @@
+{
+  "code": 0,
+  "message": "0",
+  "data": {
+    "card": {
+      "mid": "20001",
+      "name": "测试UP主",
+      "face": "https://i0.hdslb.com/bfs/face/up.jpg",
+      "sign": "这是一段个人简介",
+      "sex": "保密",
+      "level_info": { "current_level": 5 }
+    },
+    "follower": 10000,
+    "following": 120,
+    "archive_count": 36,
+    "like_num": 5000
+  }
+}

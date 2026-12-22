@@ -1,0 +1,9 @@
+{
+  "text": "今天我们来看看这道题。先读题，再画图。",
+  "language": "zh-CN",
+  "automatic": false,
+  "segments": [
+    { "from": 0.5, "to": 3.2, "content": "今天我们来看看这道题。" },
+    { "from": 3.2, "to": 7.0, "content": "先读题，再画图。" }
+  ]
+}

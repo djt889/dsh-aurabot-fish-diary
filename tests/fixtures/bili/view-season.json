@@ -1,0 +1,22 @@
+{
+  "code": 0,
+  "message": "0",
+  "data": {
+    "bvid": "BV1Se411c7mR",
+    "aid": 100009,
+    "videos": 1,
+    "cid": 650,
+    "title": "充电专属合集视频",
+    "state": 0,
+    "is_chargeable_season": true,
+    "desc": "state=0 但带 is_chargeable_season=true（充电专属合集）→ 不公开",
+    "pic": "https://i0.hdslb.com/bfs/archive/cover9.jpg",
+    "owner": { "mid": 20009, "name": "合集UP", "face": "" },
+    "stat": { "view": 0, "danmaku": 0, "reply": 0, "favorite": 0, "coin": 0, "share": 0, "like": 0 },
+    "duration": 240,
+    "pubdate": 1700006000,
+    "pages": [
+      { "cid": 650, "page": 1, "from": "vupload", "part": "充电专属合集视频", "duration": 240, "dimension": { "width": 1280, "height": 720, "rotate": 0 } }
+    ]
+  }
+}

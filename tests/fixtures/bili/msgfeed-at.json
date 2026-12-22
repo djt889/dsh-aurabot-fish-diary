@@ -1,0 +1,45 @@
+{
+  "code": 0,
+  "message": "0",
+  "data": {
+    "cursor": { "is_end": false, "id": 123456, "time": 1700005000 },
+    "items": [
+      {
+        "at_time": 1700005000,
+        "items": [
+          {
+            "id": 1,
+            "type": "reply",
+            "business_id": 1,
+            "subject_id": 100001,
+            "source_id": 9102,
+            "root_id": 9101,
+            "source_content": "有人@了你",
+            "target_reply_content": "",
+            "title": "",
+            "uri": "https://www.bilibili.com/video/BV1xx411c7mD#reply9102",
+            "at_details": [{ "mid": 50002, "name": "小明" }]
+          }
+        ]
+      },
+      {
+        "at_time": 1700004900,
+        "items": [
+          {
+            "id": 1,
+            "type": "reply",
+            "business_id": 1,
+            "subject_id": 100002,
+            "source_id": 7777,
+            "root_id": 0,
+            "source_content": "另一条@通知",
+            "target_reply_content": "",
+            "title": "",
+            "uri": "https://www.bilibili.com/opus/123456789",
+            "at_details": [{ "mid": 50003, "name": "小红" }]
+          }
+        ]
+      }
+    ]
+  }
+}

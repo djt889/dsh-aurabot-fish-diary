@@ -1,0 +1,23 @@
+{
+  "code": 0,
+  "message": "0",
+  "data": {
+    "bvid": "BV1xx411c7mD",
+    "aid": 100001,
+    "videos": 3,
+    "cid": 111,
+    "title": "多 P 视频标题：第一集",
+    "state": 0,
+    "desc": "多 P 测试描述",
+    "pic": "https://i0.hdslb.com/bfs/archive/cover1.jpg",
+    "owner": { "mid": 20001, "name": "测试UP主", "face": "https://i0.hdslb.com/bfs/face/up.jpg" },
+    "stat": { "view": 123456, "danmaku": 789, "reply": 42, "favorite": 100, "coin": 55, "share": 12, "like": 9000 },
+    "duration": 2854,
+    "pubdate": 1700000000,
+    "pages": [
+      { "cid": 111, "page": 1, "from": "vupload", "part": "第一集：开场", "duration": 754, "dimension": { "width": 1920, "height": 1080, "rotate": 0 } },
+      { "cid": 222, "page": 2, "from": "vupload", "part": "第二集：出发", "duration": 900, "dimension": { "width": 1920, "height": 1080, "rotate": 0 } },
+      { "cid": 333, "page": 3, "from": "vupload", "part": "第三集：收官", "duration": 1200, "dimension": { "width": 1920, "height": 1080, "rotate": 0 } }
+    ]
+  }
+}

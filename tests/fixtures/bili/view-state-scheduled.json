@@ -1,0 +1,21 @@
+{
+  "code": 0,
+  "message": "0",
+  "data": {
+    "bvid": "BV1Sc411c7mS",
+    "aid": 100005,
+    "videos": 1,
+    "cid": 610,
+    "title": "定时发布视频",
+    "state": -40,
+    "desc": "state -40：定时发布（未到发布时刻），不算公开",
+    "pic": "https://i0.hdslb.com/bfs/archive/cover5.jpg",
+    "owner": { "mid": 20005, "name": "定时UP", "face": "" },
+    "stat": { "view": 0, "danmaku": 0, "reply": 0, "favorite": 0, "coin": 0, "share": 0, "like": 0 },
+    "duration": 90,
+    "pubdate": 1700002000,
+    "pages": [
+      { "cid": 610, "page": 1, "from": "vupload", "part": "定时发布视频", "duration": 90, "dimension": { "width": 1280, "height": 720, "rotate": 0 } }
+    ]
+  }
+}

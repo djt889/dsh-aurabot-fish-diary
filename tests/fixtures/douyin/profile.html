@@ -1,0 +1,26 @@
+<!doctype html>
+<!--
+  夹具：抖音用户主页的 DOM 兜底结构。来源：调研文档 §3.5（[data-e2e="user-info"]、a[href*="/user/"]、
+  [data-e2e="user-avatar"]）与主页可见计数文本人工构造，不含真实用户信息。
+-->
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <title>海边的小鱼的主页 - 抖音</title>
+  <meta property="og:image" content="https://p3.douyinpic.com/aweme/fixture-dom-avatar.jpeg">
+</head>
+<body>
+  <div id="root">
+    <div data-e2e="user-info">
+      <span data-e2e="user-avatar"><img src="https://p3.douyinpic.com/aweme/fixture-dom-avatar.jpeg" alt=""></span>
+      <div class="info">
+        <div class="name"><a href="https://www.douyin.com/user/MS4wLjABAAAAfixtureAuthorSecUid0001">海边的小鱼</a></div>
+        <div class="counts"><span>粉丝 2.3万</span><span>关注 128</span><span>获赞 5.6万</span></div>
+        <div class="bio" data-e2e="user-signature">记录每一次出发</div>
+        <div class="id">抖音号：xiaoyu_sea</div>
+      </div>
+      <div class="tabs"><span data-e2e="user-tab-video">作品 42</span></div>
+    </div>
+  </div>
+</body>
+</html>

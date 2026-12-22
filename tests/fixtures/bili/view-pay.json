@@ -1,0 +1,22 @@
+{
+  "code": 0,
+  "message": "0",
+  "data": {
+    "bvid": "BV1Pa411c7mP",
+    "aid": 100007,
+    "videos": 1,
+    "cid": 630,
+    "title": "付费视频",
+    "state": 0,
+    "rights": { "pay": 1 },
+    "desc": "state=0 但带 rights.pay=1（付费）→ 不公开",
+    "pic": "https://i0.hdslb.com/bfs/archive/cover7.jpg",
+    "owner": { "mid": 20007, "name": "付费UP", "face": "" },
+    "stat": { "view": 0, "danmaku": 0, "reply": 0, "favorite": 0, "coin": 0, "share": 0, "like": 0 },
+    "duration": 180,
+    "pubdate": 1700004000,
+    "pages": [
+      { "cid": 630, "page": 1, "from": "vupload", "part": "付费视频", "duration": 180, "dimension": { "width": 1280, "height": 720, "rotate": 0 } }
+    ]
+  }
+}

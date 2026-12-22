@@ -1,0 +1,23 @@
+{
+  "status_code": 0,
+  "aweme_list": [
+    {
+      "aweme_id": "7300000000000000061",
+      "desc": "关注的人刚发的：雪后的故宫角楼 #北京",
+      "create_time": 1760090000,
+      "author": { "uid": "10011", "sec_uid": "MS4wLjABAAAAfixtureSearchAuthor01", "nickname": "胡同漫游者" },
+      "statistics": { "digg_count": 88, "comment_count": 4 },
+      "video": { "duration": 21000, "cover": { "url_list": ["https://p3.douyinpic.com/aweme/feed-cover-1.jpeg"] } }
+    },
+    {
+      "aweme_id": "7300000000000000062",
+      "desc": "关注的人刚发的：胡同里的初雪",
+      "create_time": 1760080000,
+      "author": { "uid": "10012", "sec_uid": "MS4wLjABAAAAfixtureSearchAuthor02", "nickname": "拿铁不加糖" },
+      "statistics": { "digg_count": 12, "comment_count": 1 },
+      "video": { "duration": 18000, "cover": { "url_list": ["https://p3.douyinpic.com/aweme/feed-cover-2.jpeg"] } }
+    }
+  ],
+  "has_more": 1,
+  "cursor": 1760080000000
+}

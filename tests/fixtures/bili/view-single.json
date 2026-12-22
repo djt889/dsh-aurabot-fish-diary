@@ -1,0 +1,21 @@
+{
+  "code": 0,
+  "message": "0",
+  "data": {
+    "bvid": "BV1Ab411c7mE",
+    "aid": 100002,
+    "videos": 1,
+    "cid": 444,
+    "title": "单 P 视频",
+    "state": 0,
+    "desc": "单 P 描述",
+    "pic": "https://i1.hdslb.com/bfs/archive/cover2.jpg",
+    "owner": { "mid": 20002, "name": "热门UP", "face": "" },
+    "stat": { "view": 8000, "danmaku": 1, "reply": 0, "favorite": 2, "coin": 0, "share": 0, "like": 300 },
+    "duration": 128,
+    "pubdate": 1700000500,
+    "pages": [
+      { "cid": 444, "page": 1, "from": "vupload", "part": "单 P 视频", "duration": 128, "dimension": { "width": 1280, "height": 720, "rotate": 0 } }
+    ]
+  }
+}

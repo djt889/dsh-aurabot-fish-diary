@@ -1,0 +1,72 @@
+{
+  "_source": "脱敏样例，非真实抓包。结构依据本机 SDK dsh-aurabot-qq@2.0.0-beta.48 packages/modules/bilibili/comments.ts:97-98（GET /x/msgfeed/at 与 /x/msgfeed/reply）与 packages/adapters/bilibili/src/comments.ts:43-72 的过滤规则（type==='reply' && business_id===1；user.mid !== 自己；at_details 或 source.content.members 含自己；source_id/root_id 为评论号；uri 里的 BV 号），以及 fish-research/bili.md §6。由 W11 手工构造用于离线测试。",
+  "_endpoint": "GET /x/msgfeed/at",
+  "selfUid": "999000111",
+  "atPage": {
+    "code": 0,
+    "message": "0",
+    "ttl": 1,
+    "data": {
+      "cursor": { "is_end": false, "id": 900001, "time": 1734595300 },
+      "items": [
+        {
+          "id": 880001,
+          "type": "reply",
+          "business_id": 1,
+          "subject_id": 170001,
+          "root_id": 2500000001,
+          "source_id": 2500000002,
+          "at_time": 1734595200,
+          "ctime": 1734595100,
+          "uri": "https://www.bilibili.com/video/BV1GJ411x7h7",
+          "user": { "mid": 900001, "uname": "热心路人甲" },
+          "source_content": "快来听听这个，@小鲸鱼 你肯定喜欢",
+          "at_details": [{ "mid": 999000111, "nickname": "小鲸鱼" }],
+          "source": { "content": { "message": "快来听听这个", "members": [{ "mid": 999000111 }] } }
+        },
+        {
+          "id": 880002,
+          "type": "reply",
+          "business_id": 1,
+          "subject_id": 170002,
+          "root_id": 2500000010,
+          "source_id": 2500000011,
+          "at_time": 1734595250,
+          "ctime": 1734595250,
+          "uri": "https://www.bilibili.com/video/BV1xx411c7mD",
+          "user": { "mid": 999000111, "uname": "小鲸鱼自己" },
+          "source_content": "自己 @ 自己不算通知",
+          "at_details": [{ "mid": 999000111 }]
+        },
+        {
+          "id": 880003,
+          "type": "reply",
+          "business_id": 1,
+          "subject_id": 170003,
+          "root_id": 2500000020,
+          "source_id": 2500000021,
+          "at_time": 1734595260,
+          "ctime": 1734595260,
+          "uri": "https://www.bilibili.com/opus/9988776655",
+          "user": { "mid": 900003, "uname": "动态区用户" },
+          "source_content": "图文动态里 @ 一下",
+          "at_details": [{ "mid": 999000111 }]
+        },
+        {
+          "id": 880004,
+          "type": "reply",
+          "business_id": 1,
+          "subject_id": 170004,
+          "root_id": 2500000030,
+          "source_id": 2500000031,
+          "at_time": 1734595270,
+          "ctime": 1734595270,
+          "uri": "https://www.bilibili.com/video/BV1GJ411x7h7",
+          "user": { "mid": 900004, "uname": "没提到我的人" },
+          "source_content": "只是普通评论，没有 @ 你",
+          "at_details": [{ "mid": 123456789 }]
+        }
+      ]
+    }
+  }
+}

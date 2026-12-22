@@ -1,0 +1,22 @@
+{
+  "code": 0,
+  "message": "0",
+  "data": {
+    "page": { "num": 2, "size": 2, "count": 3 },
+    "root": { "rpid": 9101, "root": 0, "parent": 0, "state": 0, "like": 25, "ctime": 1700004200, "count": 3, "rcount": 3, "content": { "message": "多回复的楼层" }, "member": { "mid": "50003", "uname": "楼层用户", "avatar": "" } },
+    "replies": [
+      {
+        "rpid": 9104,
+        "root": 9101,
+        "parent": 9101,
+        "state": 0,
+        "like": 0,
+        "ctime": 1700004230,
+        "count": 0,
+        "rcount": 0,
+        "content": { "message": "楼中楼回复 3" },
+        "member": { "mid": "50009", "uname": "楼中楼用户3", "avatar": "" }
+      }
+    ]
+  }
+}

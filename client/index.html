@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <title>鱼游记 · 主人面板</title>
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <span class="brand-mark" aria-hidden="true">鱼</span>
+      <div class="brand-text">
+        <h1>鱼游记 · 主人面板</h1>
+        <p class="brand-sub">大肥鱼刷了什么、记了什么、要你点头的事，都在这里</p>
+      </div>
+    </div>
+    <div class="topbar-actions">
+      <span id="mode-badge" class="mode-badge" data-mode="boot">读取中…</span>
+      <button id="refresh-btn" type="button" class="btn btn-ghost">刷新数据</button>
+    </div>
+  </header>
+  <div id="banner" class="banner" hidden></div>
+  <div class="layout">
+    <nav id="nav" class="nav" aria-label="面板页面"></nav>
+    <main id="app" class="content" tabindex="-1">
+      <noscript>鱼游记面板需要启用 JavaScript 才能显示。</noscript>
+    </main>
+  </div>
+  <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+  <script src="./core.js"></script>
+  <script src="./mock.js"></script>
+  <script src="./boot.js"></script>
+  <script src="./app.js"></script>
+</body>
+</html>

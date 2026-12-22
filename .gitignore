@@ -1,0 +1,22 @@
+node_modules/
+dist/
+*.zip
+*.log
+*.tmp
+.env*
+temp/
+tmp/
+backups/
+browser/
+profiles/
+fish.json
+*.ndjson
+*.sqlite
+*.db
+
+# 开发记录与调研只留本机
+docs/*
+!docs/privacy-boundary.md
+!docs/release/
+docs/release/*
+!docs/release/migration.md

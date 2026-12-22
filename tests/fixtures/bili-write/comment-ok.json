@@ -1,0 +1,6 @@
+{
+  "_source": "脱敏样例，非真实抓包。结构依据本机 SDK dsh-aurabot-qq@2.0.0-beta.48 packages/modules/bilibili/comments.ts:67-90（POST /x/v2/reply/add，成功读 result.rpid_str ?? result.rpid ?? result.reply.rpid）与公开文档整理 pskdje/bilibili-API-collect reply/action（成功 code=0，data.rpid/rpid_str）。由 W11 手工构造用于离线测试。",
+  "_endpoint": "POST /x/v2/reply/add",
+  "envelope": { "code": 0, "message": "0", "ttl": 1, "data": { "rpid": 2631645000000000001, "rpid_str": "2631645000000000001", "root": 2631645000000000001, "parent": 0, "dialog": 0 } },
+  "sdkResult": { "rpid": "2631645000000000001" }
+}

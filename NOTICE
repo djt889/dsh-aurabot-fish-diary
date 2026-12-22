@@ -1,0 +1,49 @@
+鱼游记（Fish Diary）
+Copyright (c) 2026 djt889（https://github.com/djt889）
+Licensed under CC BY-NC-SA 4.0.
+
+本作品是非官方改编作品，原作者不因此背书本作品，也不应被理解为对本作品的
+认可或合作。鱼游记的整体（含新增原创部分与改编部分）按 CC BY-NC-SA 4.0
+提供；第三方复制件保留其原始 NOTICE。许可全文见仓库根 LICENSE。
+
+一、衍生来源
+  名称：网上冲浪（@aurabot-plugin/bilibili-browse）1.4.0
+  作者署名：shangxueink（GitHub 账号）
+  仓库：https://github.com/shangxueink/dsh-aurabot-qq-market-dev-plugins
+  子树：data/modules/bilibili-browse
+  固定提交：64e30a7f01c837be8959f5a122e0c0543796ec05（上游提交日期 2026-12-17）
+  访问日期：2026-12-19
+  原样参考副本：vendor/bilibili-browse-64e30a7/（40 个文件，逐文件 SHA-256 见
+  vendor/bilibili-browse-64e30a7/MANIFEST.sha256，MANIFEST 自身不在清单内）
+  上游许可证副本：THIRD_PARTY/bilibili-browse/LICENSE（与根 LICENSE 逐字节相同）
+  上游元数据摘录：THIRD_PARTY/bilibili-browse/UPSTREAM-METADATA.txt
+
+二、上游许可元数据冲突（保持记录，不裁决、不隐藏）
+  上游子树随附的 LICENSE 正文为
+  Attribution-NonCommercial-ShareAlike 4.0 International（CC BY-NC-SA 4.0，
+  20,850 字节，439 行，SHA-256
+  e66c269d4819aaab34b49ef5220c4ddab6756f21bb5180761a4eb8561f2b7bbd）；
+  同一子树 package.json 的 "license" 字段却写 "MIT"。两者直接冲突。
+  本作品按更严格、且与随附 LICENSE 正文一致的 CC BY-NC-SA 4.0 保守履行；
+  保留上游 LICENSE 原件与 MIT 元数据记录，不据此声称上游一定是 MIT，也不
+  声称作者已授权或背书。若日后取得作者书面更正或明确许可，另行留档评估。
+  这是工程留痕，不是法律意见。
+
+三、非商用与相同方式共享
+  鱼游记含改编代码的分发不得收费、设置付费墙或走商业渠道；未来若需商业
+  分发，须另行取得授权。对外分发修改后的整体须按 CC BY-NC-SA 4.0 提供，
+  附许可全文、上游原件与本 NOTICE，并注明修改，不得附加法律条款或技术
+  措施限制他人行使许可权利。
+
+四、修改说明（摘要；详细见 CHANGES.md）
+  - vendor/ 下为上游提交的原样只读参考副本，未改动，仅用于对照移植。
+  - 已将部分 TypeScript / React 实现移植、改写为鱼游记的 ESM 模块，
+    只适配 B 站与抖音，重构了账号接管、会话、分享与面板，新增身份、权限、
+    记忆隔离、私信、互动审批、回执状态机与诊断。移植后的文件在文件头
+    保留原作者署名、许可与改动说明；逐批修改见 CHANGES.md。
+
+五、发布者
+  发布者：djt889（GitHub 账号，https://github.com/djt889）。
+  源码仓库：https://github.com/djt889/dsh-aurabot-fish-diary
+  包名沿用 @dafeiyu/fish-diary（与已安装用户的数据目录保持一致）。
+  问题反馈请走上述仓库的 Issues。

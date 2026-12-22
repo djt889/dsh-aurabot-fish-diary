@@ -1,0 +1,6 @@
+{
+  "body": [
+    { "from": 0, "to": 1.8, "sid": 1, "location": 2, "content": "自动字幕第一句" },
+    { "from": 2.0, "to": 3.5, "sid": 2, "location": 2, "content": "自动字幕第二句" }
+  ]
+}

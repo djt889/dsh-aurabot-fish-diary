@@ -1,0 +1,14 @@
+{
+  "_source": "脱敏样例，非真实抓包。错误码表依据 fish-research/bili.md 附录 A（转述 pskdje/bilibili-API-collect docs/misc/errcode.md 与本机 SDK protocol/temp_error_codes.ts）。SDK comments.ts:77-80 把带 apiCode 的失败包成 DeliveryError(message,'rejected')，无 apiCode 的网络错误包成 outcome='unknown'。由 W11 手工构造用于离线测试。",
+  "cases": [
+    { "name": "评论区关闭", "apiCode": 12002, "message": "评论区已关闭", "outcome": "rejected", "expectCode": "TARGET_UNAVAILABLE" },
+    { "name": "评论已删除", "apiCode": 12009, "message": "评论已删除", "outcome": "rejected", "expectCode": "TARGET_UNAVAILABLE" },
+    { "name": "风控校验失败", "apiCode": -352, "message": "风控校验失败", "outcome": "rejected", "expectCode": "PLATFORM_RESTRICTED" },
+    { "name": "请求被拦截", "apiCode": -412, "message": "请求被拦截", "outcome": "rejected", "expectCode": "PLATFORM_RESTRICTED" },
+    { "name": "未登录", "apiCode": -101, "message": "账号未登录", "outcome": "rejected", "expectCode": "PLATFORM_LOGIN" },
+    { "name": "验证码", "apiCode": -105, "message": "验证码错误", "outcome": "rejected", "expectCode": "PLATFORM_VERIFY" },
+    { "name": "太频繁", "apiCode": -799, "message": "请求过于频繁，请稍后再试", "outcome": "rejected", "expectCode": "PLATFORM_RATE_LIMITED" },
+    { "name": "无回执编号", "apiCode": null, "message": "平台未返回新评论 ID，发送结果待核对", "outcome": "unknown", "expectCode": "UNKNOWN_SENT" },
+    { "name": "提交结果未知", "apiCode": null, "message": "评论提交结果未知，请在站内核对视频评论区", "outcome": "unknown", "expectCode": "UNKNOWN_SENT" }
+  ]
+}

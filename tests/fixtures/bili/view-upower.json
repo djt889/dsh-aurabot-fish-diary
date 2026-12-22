@@ -1,0 +1,22 @@
+{
+  "code": 0,
+  "message": "0",
+  "data": {
+    "bvid": "BV1Up411c7mU",
+    "aid": 100006,
+    "videos": 1,
+    "cid": 620,
+    "title": "充电专属视频",
+    "state": 0,
+    "is_upower_exclusive": true,
+    "desc": "state=0 但带 is_upower_exclusive=true（充电专属）→ 不公开",
+    "pic": "https://i0.hdslb.com/bfs/archive/cover6.jpg",
+    "owner": { "mid": 20006, "name": "专属UP", "face": "" },
+    "stat": { "view": 0, "danmaku": 0, "reply": 0, "favorite": 0, "coin": 0, "share": 0, "like": 0 },
+    "duration": 120,
+    "pubdate": 1700003000,
+    "pages": [
+      { "cid": 620, "page": 1, "from": "vupload", "part": "充电专属视频", "duration": 120, "dimension": { "width": 1280, "height": 720, "rotate": 0 } }
+    ]
+  }
+}

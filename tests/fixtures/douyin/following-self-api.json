@@ -1,0 +1,9 @@
+{
+  "status_code": 0,
+  "user": {
+    "uid": "90001",
+    "sec_uid": "MS4wLjABAAAAfixtureSelfSecUid0001",
+    "nickname": "我自己",
+    "unique_id": "myself_fixture"
+  }
+}

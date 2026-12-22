@@ -1,0 +1,73 @@
+{
+  "code": 0,
+  "message": "0",
+  "data": {
+    "list": [
+      {
+        "aid": 100001,
+        "bvid": "BV1xx411c7mD",
+        "cid": 111,
+        "state": 0,
+        "pic": "https://i0.hdslb.com/bfs/archive/cover1.jpg",
+        "title": "开放热门一",
+        "desc": "",
+        "duration": 754,
+        "pubdate": 1700000000,
+        "owner": { "mid": 20001, "name": "测试UP主", "face": "" },
+        "stat": { "view": 100, "like": 9 }
+      },
+      {
+        "aid": 100004,
+        "bvid": "BV1Ne411c7mN",
+        "cid": 600,
+        "state": -4,
+        "pic": "https://i0.hdslb.com/bfs/archive/cover4.jpg",
+        "title": "待审核热门（state -4）",
+        "desc": "",
+        "duration": 60,
+        "pubdate": 1700001000,
+        "owner": { "mid": 20004, "name": "待审UP", "face": "" },
+        "stat": { "view": 0, "like": 0 }
+      },
+      {
+        "aid": 100005,
+        "bvid": "BV1Sc411c7mS",
+        "cid": 610,
+        "state": -40,
+        "pic": "https://i0.hdslb.com/bfs/archive/cover5.jpg",
+        "title": "定时发布热门（state -40）",
+        "desc": "",
+        "duration": 90,
+        "pubdate": 1700002000,
+        "owner": { "mid": 20005, "name": "定时UP", "face": "" },
+        "stat": { "view": 0, "like": 0 }
+      },
+      {
+        "aid": 100006,
+        "bvid": "BV1Up411c7mU",
+        "cid": 620,
+        "state": 0,
+        "is_upower_exclusive": true,
+        "pic": "https://i0.hdslb.com/bfs/archive/cover6.jpg",
+        "title": "充电专属热门",
+        "desc": "",
+        "duration": 120,
+        "pubdate": 1700003000,
+        "owner": { "mid": 20006, "name": "专属UP", "face": "" },
+        "stat": { "view": 0, "like": 0 }
+      },
+      {
+        "aid": 100010,
+        "bvid": "BV1Nx411c7mX",
+        "cid": 660,
+        "pic": "https://i0.hdslb.com/bfs/archive/cover10.jpg",
+        "title": "无 state 条目（未知）",
+        "desc": "",
+        "duration": 50,
+        "pubdate": 1700007000,
+        "owner": { "mid": 20010, "name": "未知UP", "face": "" },
+        "stat": { "view": 1, "like": 0 }
+      }
+    ]
+  }
+}

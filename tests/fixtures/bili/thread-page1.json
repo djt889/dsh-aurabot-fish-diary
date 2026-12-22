@@ -1,0 +1,46 @@
+{
+  "code": 0,
+  "message": "0",
+  "data": {
+    "page": { "num": 1, "size": 2, "count": 3 },
+    "root": {
+      "rpid": 9101,
+      "root": 0,
+      "parent": 0,
+      "state": 0,
+      "like": 25,
+      "ctime": 1700004200,
+      "count": 3,
+      "rcount": 3,
+      "content": { "message": "多回复的楼层" },
+      "member": { "mid": "50003", "uname": "楼层用户", "avatar": "" }
+    },
+    "upper": { "mid": 20001 },
+    "replies": [
+      {
+        "rpid": 9102,
+        "root": 9101,
+        "parent": 9101,
+        "state": 0,
+        "like": 2,
+        "ctime": 1700004210,
+        "count": 0,
+        "rcount": 0,
+        "content": { "message": "楼中楼回复 1" },
+        "member": { "mid": "50004", "uname": "楼中楼用户1", "avatar": "" }
+      },
+      {
+        "rpid": 9103,
+        "root": 9101,
+        "parent": 9101,
+        "state": 0,
+        "like": 1,
+        "ctime": 1700004220,
+        "count": 0,
+        "rcount": 0,
+        "content": { "message": "楼中楼回复 2" },
+        "member": { "mid": "50008", "uname": "楼中楼用户2", "avatar": "" }
+      }
+    ]
+  }
+}

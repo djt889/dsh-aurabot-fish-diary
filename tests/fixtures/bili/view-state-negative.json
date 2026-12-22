@@ -1,0 +1,21 @@
+{
+  "code": 0,
+  "message": "0",
+  "data": {
+    "bvid": "BV1Ne411c7mN",
+    "aid": 100004,
+    "videos": 1,
+    "cid": 600,
+    "title": "待审核视频",
+    "state": -4,
+    "desc": "state 负数：待审核/锁定/删除一类，非开放浏览",
+    "pic": "https://i0.hdslb.com/bfs/archive/cover4.jpg",
+    "owner": { "mid": 20004, "name": "待审UP", "face": "" },
+    "stat": { "view": 0, "danmaku": 0, "reply": 0, "favorite": 0, "coin": 0, "share": 0, "like": 0 },
+    "duration": 60,
+    "pubdate": 1700001000,
+    "pages": [
+      { "cid": 600, "page": 1, "from": "vupload", "part": "待审核视频", "duration": 60, "dimension": { "width": 1280, "height": 720, "rotate": 0 } }
+    ]
+  }
+}

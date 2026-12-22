@@ -1,0 +1,24 @@
+{
+  "code": 0,
+  "message": "0",
+  "data": {
+    "page": { "num": 3, "size": 2, "count": 5, "acount": 5 },
+    "hots": [],
+    "replies": [
+      {
+        "rpid": 9401,
+        "rpid_str": "9401",
+        "root": 0,
+        "parent": 0,
+        "state": 0,
+        "like": 1,
+        "ctime": 1700004400,
+        "count": 0,
+        "rcount": 0,
+        "content": { "message": "最后一页唯一楼层" },
+        "member": { "mid": "50007", "uname": "末页用户", "avatar": "" },
+        "replies": null
+      }
+    ]
+  }
+}

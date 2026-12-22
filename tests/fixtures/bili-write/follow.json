@@ -1,0 +1,16 @@
+{
+  "_source": "脱敏样例，非真实抓包。结构依据本机 SDK dsh-aurabot-qq@2.0.0-beta.48 packages/modules/bilibili/protocol/apis/user.ts（followUser/unfollowUser：res.code===0 返回 true，否则抛 BilibiliError(message, code)，带 .biliCode；isFollowing：res.code===0 && res.data 时返回 [1,2,6].includes(Number(res.data.attribute))）与 protocol/temp_error_codes.ts。由 W11 手工构造用于离线测试。",
+  "_endpoints": ["POST /x/relation/modify (act=1 关注 / act=2 取关)", "GET /x/relation?fid=<uid>"],
+  "modifyOk": { "code": 0, "message": "0", "ttl": 1, "data": null },
+  "relation": {
+    "notFollowing": { "code": 0, "message": "0", "ttl": 1, "data": { "mid": 999000111, "attribute": 0, "mtime": 0 } },
+    "following": { "code": 0, "message": "0", "ttl": 1, "data": { "mid": 999000111, "attribute": 2, "mtime": 1734595200 } },
+    "mutual": { "code": 0, "message": "0", "ttl": 1, "data": { "mid": 999000111, "attribute": 6, "mtime": 1734595200 } }
+  },
+  "errors": [
+    { "biliCode": -101, "message": "账号未登录 (Code: -101)", "expectCode": "PLATFORM_LOGIN" },
+    { "biliCode": -352, "message": "风控校验失败 (Code: -352)", "expectCode": "PLATFORM_RESTRICTED" },
+    { "biliCode": -412, "message": "请求被拦截 (Code: -412)", "expectCode": "PLATFORM_RESTRICTED" },
+    { "biliCode": -799, "message": "请求过于频繁，请稍后再试 (Code: -799)", "expectCode": "PLATFORM_RATE_LIMITED" }
+  ]
+}

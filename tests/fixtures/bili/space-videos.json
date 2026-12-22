@@ -1,0 +1,37 @@
+{
+  "code": 0,
+  "message": "0",
+  "data": {
+    "list": {
+      "vlist": [
+        {
+          "aid": 100001,
+          "bvid": "BV1xx411c7mD",
+          "title": "投稿一：第一集",
+          "pic": "https://i0.hdslb.com/bfs/archive/cover1.jpg",
+          "author": "测试UP主",
+          "mid": 20001,
+          "play": 123456,
+          "description": "投稿一描述",
+          "duration": 754,
+          "pubdate": 1700000000,
+          "comment": 10
+        },
+        {
+          "aid": 100004,
+          "bvid": "BV1Ab411c7mH",
+          "title": "投稿二",
+          "pic": "https://i0.hdslb.com/bfs/archive/cover4.jpg",
+          "author": "测试UP主",
+          "mid": 20001,
+          "play": 2300,
+          "description": "",
+          "duration": 61,
+          "pubdate": 1700000300,
+          "comment": 0
+        }
+      ]
+    },
+    "page": { "pn": 1, "ps": 20, "total": 2 }
+  }
+}

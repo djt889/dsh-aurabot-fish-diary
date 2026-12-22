@@ -1,0 +1,44 @@
+.bilibili-panel .account-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  min-width: 0;
+  max-width: 100%;
+}
+.bilibili-panel .surf-checks {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 1rem;
+}
+.bilibili-panel .surf-checks label {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  white-space: nowrap;
+}
+.bilibili-panel .surf-checks input {
+  margin: 0;
+  accent-color: var(--ab-accent);
+}
+.bilibili-panel textarea.ab-input {
+  display: block;
+  box-sizing: border-box;
+  width: min(24rem, 100%);
+  max-width: 100%;
+  resize: vertical;
+}
+.bilibili-panel input[type='number'] {
+  width: 8rem;
+}
+.bilibili-panel a {
+  overflow-wrap: anywhere;
+}
+.bilibili-panel details {
+  padding: 0.5rem 0;
+}
+.bilibili-panel pre {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}

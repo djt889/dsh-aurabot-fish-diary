@@ -1,0 +1,46 @@
+{
+  "code": 0,
+  "message": "0",
+  "data": {
+    "cursor": { "is_end": true, "id": 654321, "time": 1700004000 },
+    "items": [
+      {
+        "reply_time": 1700004000,
+        "items": [
+          {
+            "id": 2,
+            "type": "reply",
+            "business_id": 1,
+            "subject_id": 100001,
+            "source_id": 9203,
+            "root_id": 9200,
+            "source_content": "回复了你：写得好",
+            "target_reply_content": "原评论",
+            "title": "视频标题",
+            "uri": "https://www.bilibili.com/video/BV1xx411c7mD?comment_on=1#reply9203",
+            "at_details": []
+          }
+        ]
+      },
+      {
+        "reply_time": 1700003900,
+        "items": [
+          {
+            "id": 2,
+            "type": "reply",
+            "business_id": 1,
+            "subject_id": 100002,
+            "source_id": 8888,
+            "root_id": 0,
+            "source_content": "第二条回复",
+            "target_reply_content": "",
+            "title": "",
+            "uri": "",
+            "bvid": "BV1Ab411c7mE",
+            "at_details": []
+          }
+        ]
+      }
+    ]
+  }
+}
