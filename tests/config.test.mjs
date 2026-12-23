@@ -22,7 +22,7 @@ test('配置 schema：键唯一、默认值安全', () => {
   // 2026-12-23 主人：点赞、投币这类互动默认开，只看开关；取关、弹幕和其它自动触发的开关仍默认关
   const OWNER_ON = ['write', 'comment', 'replyComment', 'follow', 'like', 'favorite', 'coin', 'autoAct']
   for (const key of OWNER_ON) assert.equal(config.defaults[key], true, `${key} 默认必须开`)
-  for (const key of ['reply', 'auto', 'share', 'douyin', 'browserEnabled', 'unfollow', 'danmaku', 'dmAutoReply', 'dmAutoSendVideo', 'autoShare', 'autoBrowse', 'vision', 'coinEnabled', 'danmakuEnabled', 'douyinWriteExperimentalFollow', 'douyinWriteExperimentalUnfollow', 'douyinWriteExperimentalReply']) {
+  for (const key of ['reply', 'auto', 'share', 'douyin', 'browserEnabled', 'unfollow', 'danmaku', 'dmAutoReply', 'dmAutoSendVideo', 'dmAutoCollectSticker', 'autoShare', 'autoBrowse', 'vision', 'coinEnabled', 'danmakuEnabled', 'douyinWriteExperimentalFollow', 'douyinWriteExperimentalUnfollow', 'douyinWriteExperimentalReply']) {
     assert.equal(config.defaults[key], false, `${key} 默认必须为 false`)
   }
   // 兜底：任何默认开启的布尔键都必须在显式白名单里（只允许安全提醒/降级说明/主人确认，不是业务写开关）
@@ -53,7 +53,7 @@ test('配置 schema：键唯一、默认值安全', () => {
     assert.ok(config.defaults.fallbackTemplates.every((tpl) => tpl.includes(holder)), `每条默认模板都应含 ${holder}`)
   }
   assert.ok(config.defaults.fallbackTemplates.some((tpl) => tpl.includes('{reason}')), '至少部分默认模板带 {reason}')
-  assert.equal(Object.keys(owners).length, 86, '配置键总数 86（80 + 每轮按条数/按时间 2 项 + 活跃度/群友档位 2 项 + 分平台转发 QQ 2 项）')
+  assert.equal(Object.keys(owners).length, 87, '配置键总数 87（80 + 每轮按条数/按时间 2 项 + 活跃度/群友档位 2 项 + 分平台转发 QQ 2 项 + 私信表情自动收藏 1 项）')
   assert.deepEqual(config.defaults.shareChannels, ['QQ', 'B站私信', '抖音私信'], '旧键保留默认值，已不起作用')
   assert.equal(config.defaults.douyinOwner, '')
 })

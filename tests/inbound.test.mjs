@@ -782,3 +782,29 @@ test('inbound 时间戳缺失/非法：B 站与抖音私信信封 at 用轮询�
   assert.equal(d2.atKnown, false); assert.equal(d2.at, 5000)
   assert.equal(d3.at, 1700); assert.equal('atKnown' in d3, false)
 })
+
+test('inbound 非文字私信：B 站图片(2)/表情(6) 变成一句话并带图片地址；抖音表情的 media 透传到信封', async () => {
+  const sessionList = { session_list: [{ talker_id: '90001', session_type: 1, max_seqno: '3', ack_seqno: '0', unread_count: 3 }] }
+  const msgs = [
+    { msg_key: 'p-1', msg_seqno: '1', sender_uid: '90001', receiver_id: '70002', msg_type: 2, msg_status: 0, timestamp: 1766000000000, content: JSON.stringify({ url: 'https://i0.hdslb.com/bfs/im/a.png', height: 10, width: 10 }) },
+    { msg_key: 'p-2', msg_seqno: '2', sender_uid: '90001', receiver_id: '70002', msg_type: 6, msg_status: 0, timestamp: 1766000001000, content: JSON.stringify({ url: 'https://i0.hdslb.com/bfs/emote/b.gif', height: 10, width: 10 }) },
+    { msg_key: 'p-3', msg_seqno: '3', sender_uid: '90001', receiver_id: '70002', msg_type: 6, msg_status: 0, timestamp: 1766000002000, content: JSON.stringify({ url: 'javascript:alert(1)' }) },
+  ]
+  const ctx = { bilibili: { accounts: () => ['70002'], account: () => ({ messages: { async newSessions() { return sessionList }, async history() { return { messages: msgs } } } }) } }
+  const w = makeInbound({ ctx, config: { bili: '70002' } })
+  await w.inbound.pollOnce(1766000010000)
+  const got = w.responder.handled.map((e) => [e.text, e.media])
+  assert.deepEqual(got, [
+    ['[发了一张图片]', { type: 'image', url: 'https://i0.hdslb.com/bfs/im/a.png' }],
+    ['[发了一个表情包]', { type: 'sticker', url: 'https://i0.hdslb.com/bfs/emote/b.gif' }],
+    ['[发了一个表情包]', { type: 'sticker' }],
+  ])
+
+  const dyCtx = { platformAccounts: { async withPage(site, read) { return read({}) } } }
+  const dyAccounts = { async list() { return [{ site: 'douyin', uid: 'dy-self' }] } }
+  const reader = () => ({ messages: [{ messageId: 'd-1', senderId: 'peer-d', chatId: 'peer-d', text: '[发了一个表情：比心]', at: 2500, media: { type: 'sticker', url: 'https://p3.douyinpic.com/s.gif', name: '比心', messageId: 'd-1', junk: 'x' } }] })
+  const w2 = makeInbound({ ctx: dyCtx, accounts: dyAccounts, douyinReader: reader })
+  await w2.inbound.pollOnce(3000)
+  assert.equal(w2.responder.handled[0].text, '[发了一个表情：比心]')
+  assert.deepEqual(w2.responder.handled[0].media, { type: 'sticker', url: 'https://p3.douyinpic.com/s.gif', name: '比心', messageId: 'd-1' }, '信封只留白名单字段')
+})

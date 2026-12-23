@@ -1972,3 +1972,117 @@ test('peekUnread：不在停靠页先跳回去并返回 -2（角标没渲染，�
   assert.equal(writer.peekUnread.ready(), true)
   assert.equal(createDouyinWrite({ config: { ...config, dmAutoReply: false } }).peekUnread.ready(), false)
 })
+
+/* ───────────── 私信非文字消息与收藏表情（2026-12-23） ───────────── */
+
+test('douyinDmText：分享卡片带标准链接；表情/续火花/图片给一句话和媒体；认不出的不收', async () => {
+  const { douyinDmText } = await import('../lib/adapters/douyin-write.mjs')
+  const share = douyinDmText({ type: 8, awemeId: VIDEO_ID, title: '猫猫【翻车】', author: '小王' })
+  assert.equal(share.text, `[分享了一个视频] 《猫猫 翻车》 作者：小王 https://www.douyin.com/video/${VIDEO_ID}`)
+  assert.equal(share.media, undefined)
+  assert.equal(douyinDmText({ aweType: 800 }).text, '[分享了一个视频] （没拿到视频链接）')
+  assert.deepEqual(douyinDmText({ type: 5, name: '比心', url: 'https://p3.douyinpic.com/s.gif' }), { text: '[发了一个表情：比心]', media: { type: 'sticker', url: 'https://p3.douyinpic.com/s.gif', name: '比心' } })
+  assert.deepEqual(douyinDmText({ aweType: 507, url: 'javascript:alert(1)' }), { text: '[发了一个表情包]', media: { type: 'sticker' } })
+  assert.equal(douyinDmText({ dom: 'emoji', name: '续火花' }).text, '[续火花：续火花]')
+  assert.deepEqual(douyinDmText({ aweType: 2702, url: 'https://p3.douyinpic.com/i.jpg' }), { text: '[发了一张图片]', media: { type: 'image', url: 'https://p3.douyinpic.com/i.jpg' } })
+  assert.equal(douyinDmText({ dom: 'audio' }).text, '[发了一段语音]')
+  assert.deepEqual(douyinDmText({ text: '你好' }), { text: '你好' })
+  assert.equal(douyinDmText({ type: 99 }), null, '认不出又没字的消息不交给回复流程')
+  assert.equal(douyinDmText(null), null)
+})
+
+test('readOwnerDm：表情/图片/分享卡片也收，带 media 和消息号；文字照旧', async () => {
+  const fake = fakeDmPage()
+  fake.st.sent.push(
+    { id: 's1', mine: false, text: '', at: 1, type: 5, name: '比心', url: 'https://p3.douyinpic.com/s.gif', stickerId: '777' },
+    { id: 'v1', mine: false, text: '', at: 2, type: 8, awemeId: VIDEO_ID, title: '猫' },
+    { id: 'i1', mine: false, text: '', at: 3, aweType: 2702, url: 'https://p3.douyinpic.com/i.jpg' },
+    { id: 'x1', mine: false, text: '', at: 4, type: 99 },
+  )
+  const config = { douyin: true, dmAutoReply: true, douyinOwner: SEC_UID }
+  const writer = createDouyinWrite({ platformAccounts: fakePlatformAccounts({ page: fake.page }), clock: fakeClock(), config, sleep: async () => {}, pollMs: 10, openWaitMs: 30, editorWaitMs: 30 })
+  const out = (await writer.readOwnerDm(fake.page)).messages
+  assert.deepEqual(out.map((m) => m.messageId), ['s1', 'v1', 'i1'])
+  assert.equal(out[0].text, '[发了一个表情：比心]')
+  assert.deepEqual(out[0].media, { type: 'sticker', url: 'https://p3.douyinpic.com/s.gif', name: '比心', messageId: 's1', stickerId: '777' })
+  assert.ok(out[1].text.endsWith(`https://www.douyin.com/video/${VIDEO_ID}`))
+  assert.equal(out[1].media, undefined)
+  assert.equal(out[2].media.type, 'image')
+})
+
+function makeCollectWriter(opt = {}) {
+  const fake = fakeDmPage()
+  const st = { hovers: [], marks: 0, menus: 0, waits: [] }
+  const base = fake.page.evaluate
+  fake.page.hover = async (sel) => { st.hovers.push(sel) }
+  fake.page.waitForResponse = async (part) => { st.waits.push(part); if (opt.resp === undefined) throw new Error('timeout'); return opt.resp }
+  fake.page.evaluate = async (script) => {
+    const s = String(script)
+    if (s.includes('data-fish-sticker')) { st.marks++; return opt.mark ?? 'ok' }
+    if (s.includes('data-fish-collect')) { st.menus++; return opt.menu ?? 'ok' }
+    if (s.includes('收藏成功')) return opt.toast === true
+    return base(script)
+  }
+  const accounts = fakePlatformAccounts({ page: fake.page })
+  const writer = createDouyinWrite({ platformAccounts: accounts, clock: fakeClock(), sleep: async () => {}, pollMs: 10, openWaitMs: 30, editorWaitMs: 30, confirmTimeoutMs: 30, panelWaitMs: 1 })
+  return { writer, fake, st, accounts }
+}
+const COLLECT = (messageId = '7450000000000000009') => ({ action: 'collectSticker', target: { platform: 'douyin', kind: 'dm', chatId: SEC_UID }, payload: { messageId } })
+
+test('collectSticker：悬停表情 → 点「添加到表情」，接口 status_code=0 才算成功；同一条消息只点一次', async () => {
+  const { writer, fake, st } = makeCollectWriter({ resp: { ok: true, method: 'POST', body: { status_code: 0 } } })
+  const r = await writer.collectSticker(COLLECT())
+  assert.equal(r.ok, true)
+  assert.equal(r.receipt.id, 'sticker:7450000000000000009')
+  assert.deepEqual(st.hovers, ['[data-fish-sticker="1"]'])
+  assert.deepEqual(st.waits, ['sticker/collect'])
+  assert.deepEqual(fake.st.clicks, ['[data-fish-dm="open"]', '[data-fish-collect="1"]'])
+  const again = await writer.collectSticker(COLLECT())
+  assert.equal(again.ok, true)
+  assert.equal(fake.st.clicks.length, 2, '同一条表情不再碰页面')
+})
+
+test('collectSticker：点了没反馈 → unknown 且不重点；页面提示成功也算；菜单没入口/不是表情 → 确定没点', async () => {
+  {
+    const { writer, fake } = makeCollectWriter()
+    const r = await writer.collectSticker(COLLECT('m-unknown'))
+    assert.equal(r.ok, false); assert.equal(r.uncertain, true); assert.equal(r.code, 'UNKNOWN_SENT')
+    const again = await writer.collectSticker(COLLECT('m-unknown'))
+    assert.equal(again.uncertain, true)
+    assert.equal(fake.st.clicks.filter((c) => c.includes('collect')).length, 1, 'unknown 也只点一次')
+  }
+  {
+    const { writer } = makeCollectWriter({ resp: { ok: true, method: 'POST', body: { status_code: 8 } } })
+    const r = await writer.collectSticker(COLLECT('m-code'))
+    assert.equal(r.uncertain, true, '点过之后平台报错也不敢说没收上')
+  }
+  {
+    const { writer } = makeCollectWriter({ toast: true })
+    assert.equal((await writer.collectSticker(COLLECT('m-toast'))).ok, true)
+  }
+  {
+    const { writer, fake, st } = makeCollectWriter({ menu: '' })
+    const r = await writer.collectSticker(COLLECT('m-menu'))
+    assert.equal(r.definitelyNotSent, true); assert.equal(r.code, 'PLATFORM_NO_UI')
+    assert.equal(st.hovers.length, 3)
+    assert.equal(fake.st.clicks.some((c) => c.includes('collect')), false)
+    // 确定没点的失败不缓存：下次还能再试
+    await writer.collectSticker(COLLECT('m-menu'))
+    assert.equal(st.hovers.length, 6)
+  }
+  {
+    const { writer } = makeCollectWriter({ menu: 'already' })
+    const r = await writer.collectSticker(COLLECT('m-already'))
+    assert.equal(r.ok, true); assert.equal(r.already, true)
+  }
+  {
+    const { writer } = makeCollectWriter({ mark: 'not-sticker' })
+    assert.equal((await writer.collectSticker(COLLECT('m-text'))).code, 'INVALID_INPUT')
+  }
+  {
+    const { writer, accounts } = makeCollectWriter()
+    assert.equal((await writer.collectSticker(COLLECT('bad id!'))).code, 'INVALID_INPUT')
+    assert.equal((await writer.collectSticker({ target: { chatId: '12345678' }, payload: { messageId: 'm1' } })).code, 'INVALID_INPUT')
+    assert.equal(accounts.calls.length, 0, '参数不对就不碰浏览器')
+  }
+})
