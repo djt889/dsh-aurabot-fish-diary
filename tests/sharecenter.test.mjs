@@ -35,7 +35,7 @@ function fixedVideo(site, id, overrides = {}) {
 
 test('sharecenter：schema 默认安全（autoShare=false / requireOwnerConfirm=true / shareDaily=3 / shareChannels=[QQ]）', () => {
   const fields = schema(createFakeSchema())
-  assert.deepEqual(Object.keys(fields).sort(), ['autoShare', 'requireOwnerConfirm', 'shareChannels', 'shareDaily'])
+  assert.deepEqual(Object.keys(fields).sort(), ['autoShare', 'biliShareQQ', 'douyinShareQQ', 'requireOwnerConfirm', 'shareChannels', 'shareDaily'])
   assert.equal(fields.autoShare.meta.default, false)
   assert.equal(fields.requireOwnerConfirm.meta.default, true)
   assert.equal(fields.shareDaily.meta.default, 3)
@@ -658,7 +658,8 @@ test('recent(scopeKey)：只返回本作用域已送达的最近分享，另一�
 })
 
 test('订阅 highlights 目标：仅主人可增删；publish 无 proposedTargets 时回退到订阅目标', async () => {
-  const { sc, gateway, store } = setup()
+  // 关掉「B 站视频也发 QQ」，删光订阅后才看得出 NO_TARGET
+  const { sc, gateway, store } = setup({ biliShareQQ: false })
   const privateOwner = { platform: 'qq', kind: 'private', chatId: '20000' }
   await assert.rejects(() => sc.addDestination(MEMBER, groupTarget('30001')), { code: 'FORBIDDEN' })
   await assert.rejects(() => sc.removeDestination(MEMBER, groupTarget('30001')), { code: 'FORBIDDEN' })
@@ -850,7 +851,7 @@ test('schema 默认值直接传入 createSharecenter（不传 config 时安全�
   const fakeSchema = createFakeSchema()
   const defaults = {}
   for (const [key, field] of Object.entries(schema(fakeSchema))) defaults[key] = field.meta.default
-  assert.deepEqual(defaults, { autoShare: false, requireOwnerConfirm: true, shareDaily: 3, shareChannels: ['QQ', 'B站私信', '抖音私信'] })
+  assert.deepEqual(defaults, { autoShare: false, requireOwnerConfirm: true, shareDaily: 3, shareChannels: ['QQ', 'B站私信', '抖音私信'], biliShareQQ: true, douyinShareQQ: true })
 })
 
 test('主人提醒优先走 router.sendOwnerNotice（W9 扩展）并带 nonce；提醒失败不记 remindedAt、不影响草稿', async () => {
@@ -875,38 +876,49 @@ test('主人提醒优先走 router.sendOwnerNotice（W9 扩展）并带 nonce；
   assert.equal((await sc.get(d2.id)).state, 'pending-owner')
 })
 
-test('分享渠道：没订阅目标时按 shareChannels 发给主人本人（QQ / B站私信 / 抖音私信）；没填号的渠道跳过；默认只发 QQ', async () => {
+test('分享渠道：没订阅目标时按视频平台分开发给主人本人：B 站视频只发 B 站私信、抖音视频只发抖音私信，QQ 各看各的开关', async () => {
   const SEC = 'MS4wLjABAAAAtestSecUid_abcdefg'
-  const { sc, gateway } = setup({ shareChannels: ['QQ', 'B站私信', '抖音私信'], biliOwner: '77001', douyinOwner: `880001 ${SEC}` })
-  const d = await sc.offer({ video: fixedVideo('bili', 'BV1aa411c7aa'), ownerId: OWNER.userId, scopeKey: 'scope-a' })
-  await sc.decide(OWNER, d.id, true)
-  const r = await sc.publish(d.id)
-  assert.deepEqual(gateway.calls.map((c) => [c.target.platform, c.target.kind, c.target.chatId]), [['qq', 'private', '20000'], ['bili', 'dm', '77001'], ['douyin', 'dm', SEC]])
-  assert.equal(r.delivered.length, 3)
-  // 只选抖音但没填 secUid（只有数字 uid 打不开主页）→ 没有目标
-  const only = setup({ shareChannels: ['抖音私信'], douyinOwner: '880001' })
-  const d2 = await only.sc.offer({ video: fixedVideo('bili', 'BV1bb411c7bb'), ownerId: OWNER.userId, scopeKey: 'scope-a' })
-  await only.sc.decide(OWNER, d2.id, true)
-  assert.equal((await only.sc.publish(d2.id)).reason, 'NO_TARGET')
-  assert.equal(only.gateway.calls.length, 0)
-  // 没配 shareChannels（旧配置）→ 保持原样 NO_TARGET，不擅自发
-  const old = setup({ biliOwner: '77001' })
-  const d3 = await old.sc.offer({ video: fixedVideo('bili', 'BV1cc411c7cc'), ownerId: OWNER.userId, scopeKey: 'scope-a' })
-  await old.sc.decide(OWNER, d3.id, true)
-  assert.equal((await old.sc.publish(d3.id)).reason, 'NO_TARGET')
+  const run = async (config, video) => {
+    const h = setup(config)
+    const d = await h.sc.offer({ video, ownerId: OWNER.userId, scopeKey: 'scope-a' })
+    await h.sc.decide(OWNER, d.id, true)
+    const r = await h.sc.publish(d.id)
+    return { r, calls: h.gateway.calls.map((c) => [c.target.platform, c.target.kind, c.target.chatId]), payloads: h.gateway.calls.map((c) => c.payload) }
+  }
+  const both = { biliOwner: '77001', douyinOwner: `880001 ${SEC}` }
+  const b = await run(both, fixedVideo('bili', 'BV1aa411c7aa'))
+  assert.deepEqual(b.calls, [['bili', 'dm', '77001'], ['qq', 'private', '20000']], 'B 站视频不进抖音私信')
+  assert.equal(b.r.delivered.length, 2)
+  assert.equal(b.payloads[0].site, 'bili')
+  assert.equal(b.payloads[0].videoId, 'BV1aa411c7aa')
+  assert.ok('cover' in b.payloads[0], '执行器要拿封面发卡片')
+  const dy = await run(both, fixedVideo('douyin', '7300000000000000001'))
+  assert.deepEqual(dy.calls, [['douyin', 'dm', SEC], ['qq', 'private', '20000']], '抖音视频不进 B 站私信')
+  // 各自关掉 QQ：只发本平台私信；另一边的开关不影响
+  assert.deepEqual((await run({ ...both, biliShareQQ: false }, fixedVideo('bili', 'BV1bb411c7bb'))).calls, [['bili', 'dm', '77001']])
+  assert.deepEqual((await run({ ...both, biliShareQQ: false }, fixedVideo('douyin', '7300000000000000002'))).calls, [['douyin', 'dm', SEC], ['qq', 'private', '20000']])
+  assert.deepEqual((await run({ ...both, douyinShareQQ: false }, fixedVideo('douyin', '7300000000000000003'))).calls, [['douyin', 'dm', SEC]])
+  // 旧键 shareChannels 不再起作用
+  assert.deepEqual((await run({ ...both, shareChannels: ['QQ'] }, fixedVideo('bili', 'BV1cc411c7cc'))).calls, [['bili', 'dm', '77001'], ['qq', 'private', '20000']])
+  // 抖音只有数字 uid（打不开主页）且关了 QQ → 没有目标
+  const none = await run({ douyinOwner: '880001', douyinShareQQ: false }, fixedVideo('douyin', '7300000000000000004'))
+  assert.equal(none.r.reason, 'NO_TARGET')
+  assert.equal(none.calls.length, 0)
 })
 
 test('分享渠道：设置里没填主人站内号时，用面板里绑定过的主人号', async () => {
   const SEC = 'MS4wLjABAAAAboundSecUid_xyz'
-  const { sc, gateway, store } = setup({ shareChannels: ['B站私信', '抖音私信'] })
+  const { sc, gateway, store } = setup({ biliShareQQ: false, douyinShareQQ: false })
   await store.transact((db) => {
     db.identities = { owners: [OWNER.userId], pending: [], bindings: [
       { ownerId: OWNER.userId, site: 'bili', accountId: '77002', at: 1, method: 'code' },
       { ownerId: OWNER.userId, site: 'douyin', accountId: SEC, at: 1, method: 'code' },
     ] }
   })
-  const d = await sc.offer({ video: fixedVideo('bili', 'BV1dd411c7dd'), ownerId: OWNER.userId, scopeKey: 'scope-a' })
-  await sc.decide(OWNER, d.id, true)
-  await sc.publish(d.id)
+  for (const v of [fixedVideo('bili', 'BV1dd411c7dd'), fixedVideo('douyin', '7300000000000000009')]) {
+    const d = await sc.offer({ video: v, ownerId: OWNER.userId, scopeKey: 'scope-a' })
+    await sc.decide(OWNER, d.id, true)
+    await sc.publish(d.id)
+  }
   assert.deepEqual(gateway.calls.map((c) => [c.target.platform, c.target.chatId]), [['bili', '77002'], ['douyin', SEC]])
 })

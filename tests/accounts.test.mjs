@@ -832,6 +832,7 @@ test('能力不足的页面：不挂载不支持的方法且 capabilities 为 fa
     waitForSelector: false,
     videoFrame: false,
     click: false,
+    hover: false,
     insertText: false,
     type: false,
     waitForResponse: false,

@@ -1848,6 +1848,74 @@ test('sendDm：发错人 / 没私信按钮 / 输入对不上 → 确定没发、
   assert.equal(r5.definitelyNotSent, true)
 })
 
+/* ───────────── 分享卡片（视频页分享面板） ───────────── */
+
+function makeShareWriter(opt = {}) {
+  const st = { gotos: [], hovers: 0, clicks: [], button: opt.button ?? '分享', flips: opt.flips !== false }
+  const page = {
+    goto: async (url) => { st.gotos.push(url) },
+    hover: opt.noHover ? undefined : async () => { st.hovers += 1 },
+    click: async (sel) => { st.clicks.push(sel); if (st.flips) st.button = '捎句话' },
+    waitForResponse: async () => (opt.response ?? null),
+    evaluate: async (script) => {
+      const s = String(script)
+      if (s.includes('video-share-icon-container')) return opt.noIcon ? false : true
+      if (s.includes('__reactFiber$')) return st.hovers >= (opt.panelAfter ?? 1) && !opt.notInPanel ? st.button : ''
+      if (s.includes('data-fish-share="1"')) return st.button
+      return null
+    },
+  }
+  if (opt.noHover) delete page.hover
+  const accounts = fakePlatformAccounts({ page })
+  const writer = createDouyinWrite({ platformAccounts: accounts, clock: fakeClock(), sleep: async () => {}, pollMs: 10, openWaitMs: 30, confirmTimeoutMs: 30, panelWaitMs: 0 })
+  return { writer, st, accounts }
+}
+
+const SHARE = (extra = {}) => ({
+  action: 'share', target: { platform: 'douyin', kind: 'dm', chatId: SEC_UID },
+  payload: { site: 'douyin', videoId: '7300000000000000001', text: '看这个' }, idempotencyKey: 'share-k1', ...extra,
+})
+
+test('shareVideo：打开视频页 → 悬停分享 → 按 secUid 找到主人那行点「分享」→ 按钮变「捎句话」算成功；同 key 不重发', async () => {
+  const { writer, st } = makeShareWriter({ panelAfter: 2 })
+  const r = await writer.shareVideo(SHARE())
+  assert.equal(r.ok, true, JSON.stringify(r))
+  assert.deepEqual(st.gotos, [videoUrl('7300000000000000001')])
+  assert.equal(st.hovers, 2, '第一次悬停没弹面板就再试')
+  assert.deepEqual(st.clicks, ['[data-fish-share="1"]'])
+  const again = await writer.shareVideo(SHARE())
+  assert.equal(again.ok, true)
+  assert.equal(st.clicks.length, 1, '同一个幂等键不再点')
+  // 发送接口回了 200 也算成功，哪怕按钮没来得及变
+  const resp = makeShareWriter({ flips: false, response: { ok: true, status: 200, method: 'POST' } })
+  assert.equal((await resp.writer.shareVideo(SHARE())).ok, true)
+  // 已经是「捎句话」：之前分享过，不再点
+  const done = makeShareWriter({ button: '捎句话' })
+  assert.equal((await done.writer.shareVideo(SHARE())).ok, true)
+  assert.equal(done.st.clicks.length, 0)
+})
+
+test('shareVideo：点之前失败（没分享按钮/面板里没有主人/不能悬停/目标不对）→ 确定没发；点了没反应 → unknown 不重点', async () => {
+  for (const opt of [{ noIcon: true }, { notInPanel: true }, { noHover: true }]) {
+    const { writer, st } = makeShareWriter(opt)
+    const r = await writer.shareVideo(SHARE())
+    assert.equal(r.ok, false, JSON.stringify(opt))
+    assert.equal(r.definitelyNotSent, true, JSON.stringify(opt))
+    assert.equal(st.clicks.length, 0)
+  }
+  const bad = makeShareWriter()
+  assert.equal((await bad.writer.shareVideo(SHARE({ target: { platform: 'douyin', chatId: '880001' }, idempotencyKey: 'x1' }))).definitelyNotSent, true, '数字 uid 认不出人')
+  assert.equal((await bad.writer.shareVideo(SHARE({ payload: { site: 'bili', videoId: 'BV1xx411c7mD' }, idempotencyKey: 'x2' }))).definitelyNotSent, true)
+  assert.equal(bad.accounts.calls.length, 0, '参数不对不开浏览器')
+  const lost = makeShareWriter({ flips: false })
+  const r = await lost.writer.shareVideo(SHARE())
+  assert.equal(r.ok, false)
+  assert.notEqual(r.definitelyNotSent, true)
+  assert.equal(r.code, 'UNKNOWN_SENT')
+  await lost.writer.shareVideo(SHARE())
+  assert.equal(lost.st.clicks.length, 1, '结果不明也不重点')
+})
+
 test('readOwnerDm：只打开设置里主人的会话读文字消息，标出自己发的；没开私信回复或没填 secUid 就不读', async () => {
   const fake = fakeDmPage()
   fake.st.sent.push({ id: 'm1', mine: false, text: '主人说的话', at: 5000 }, { id: 'm2', mine: true, text: '鱼回的话', at: 6000 }, { id: 'm3', mine: false, text: '', at: 7000 })
