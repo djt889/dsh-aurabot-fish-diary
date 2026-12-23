@@ -94,6 +94,8 @@ function setupBrowse(over = {}) {
     sharecenter,
     memory,
     notify,
+    sleep: over.sleep,
+    random: over.random,
   })
   return { browse, clock, tmp, store, config, journal, interests, understand, memory, notify, sharecenter, biliRead: over.biliRead, douyinRead: over.douyinRead, schedule: over.schedule }
 }
@@ -433,6 +435,23 @@ test('平台受阻（抖音 verify）：该站停、notify.block 一次、B 站�
   assert.equal(manual.viewed, 0)
   assert.equal(douyinRead.search.calls.length, 1)
   assert.equal(notify.block.calls.length, 1)
+
+  // 主人过完验证（notify 恢复）后，自动浏览抖音仍冷却 3 小时
+  notify.state.paused = false
+  const cool = await browse.run({ site: 'douyin', robotKey: 'rk1', accountId: 'acc1' })
+  assert.equal(cool.reason, 'COOLDOWN')
+  assert.equal(douyinRead.search.calls.length, 1)
+})
+
+test('抖音自动浏览每轮最多搜 2 个词，两次搜索之间随机停 8–20 秒', async () => {
+  const waits = []
+  const douyinRead = fakeDouyinRead({ byTerm: { 美食: [douyinCandidate(1)], 露营: [douyinCandidate(2)], 猫: [douyinCandidate(3)] } })
+  const w = setupBrowse({ douyinRead, interests: fakeInterests({ topics: ['美食', '露营', '猫'] }), random: () => 0.5, sleep: async (ms) => { waits.push(ms) } })
+  await w.browse.run({ site: 'douyin', manual: true, robotKey: 'rk1', accountId: 'acc1' })
+  const interestCalls = douyinRead.search.calls.filter((c) => ['美食', '露营', '猫'].includes(c[0]))
+  assert.equal(interestCalls.length, 2)
+  assert.deepEqual(waits, [14000])
+  w.tmp.cleanup?.()
 })
 
 test('平台受阻（详情中途）：已看的保留计数，后续候选停止；通知一次', async () => {

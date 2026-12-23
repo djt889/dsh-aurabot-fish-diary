@@ -1870,7 +1870,7 @@ test('readOwnerDm：只打开设置里主人的会话读文字消息，标出自
   }
 })
 
-test('peekUnread：把页面停回停靠页再读顶栏私信角标；没有私信入口返回 -1', async () => {
+test('peekUnread：不在停靠页先跳回去并返回 -2（角标没渲染，不读）；停靠页上才读角标；没有私信入口返回 -1', async () => {
   const config = { douyin: true, dmAutoReply: true, douyinOwner: SEC_UID }
   const writer = createDouyinWrite({ config, clock: fakeClock() })
   const PARK = 'https://www.douyin.com/user/self'
@@ -1885,8 +1885,11 @@ test('peekUnread：把页面停回停靠页再读顶栏私信角标；没有私�
       },
     }
   }
-  // 刚读完私信停在会话页：先回停靠页，再读出未读数
+  // 刚读完私信停在会话页：先回停靠页，这次不读角标（刚跳转读到的 0 会造成来回跳的死循环）
   const a = make(2)
+  assert.equal(await writer.peekUnread(a.page), -2)
+  assert.deepEqual(a.st.gotos, [PARK])
+  // 下一次已在停靠页：读出真实未读数，不再跳转
   assert.equal(await writer.peekUnread(a.page), 2)
   assert.deepEqual(a.st.gotos, [PARK])
   // 已经在停靠页：不再跳转

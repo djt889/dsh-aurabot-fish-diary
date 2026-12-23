@@ -438,6 +438,12 @@ test('inbound.peekDouyin：未读变多才点进会话读（先随机等几秒�
   // 未读保持不变：不再点进去
   await w.inbound.peekDouyin()
   assert.equal(reads.length, 1)
+  // 刚跳回停靠页（-2）：这次不算数，不把基线改成 0，下次读到同样的未读数也不会误触发
+  unread = -2
+  assert.deepEqual(await w.inbound.peekDouyin(), { peeked: true, unread: -2, triggered: false, reason: 'parked' })
+  unread = 1
+  assert.equal((await w.inbound.peekDouyin()).triggered, false)
+  assert.equal(reads.length, 1)
   // 角标读得到时，到点的兜底轮询被拉长到 15 分钟，不会 3 分钟就点进会话
   const out = await w.inbound.pollOnce(Number(reads[0]) + 200000)
   assert.equal(out.sites.douyin.reason, 'douyin_throttled')
@@ -455,7 +461,7 @@ test('inbound.peekDouyin：未读变多才点进会话读（先随机等几秒�
   busy.ready = () => true
   const w3 = makeInbound({ ctx, accounts, douyinReader: reader, douyinPeek: busy })
   assert.deepEqual(await w3.inbound.peekDouyin(), { peeked: false, reason: 'BUSY' })
-  // 掉登录：歇 10 分钟，不每 3 秒去撞
+  // 掉登录：歇 30 分钟，不反复去撞
   let hits = 0
   const logout = async () => { hits++; const e = new Error('要登录'); e.kind = 'login'; throw e }
   logout.ready = () => true
