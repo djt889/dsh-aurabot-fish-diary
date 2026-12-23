@@ -19,18 +19,20 @@ test('配置 schema：键唯一、默认值安全', () => {
   for (const key of ['platform', 'instance', 'self', 'owner', 'groups', 'bili', 'biliOwner', 'douyin', 'write', 'daily', 'requests', 'reply', 'topics', 'auto', 'share', 'shareGroup', 'shareChannel']) {
     assert.ok(Object.hasOwn(owners, key), `缺少既有配置键：${key}`)
   }
-  // 所有对外写/自动触发的开关默认关（含 W11/W12 适配器的实验开关）
-  for (const key of ['write', 'reply', 'auto', 'share', 'douyin', 'browserEnabled', 'comment', 'replyComment', 'follow', 'unfollow', 'like', 'favorite', 'coin', 'danmaku', 'dmAutoReply', 'dmAutoSendVideo', 'autoShare', 'autoBrowse', 'vision', 'coinEnabled', 'danmakuEnabled', 'douyinWriteExperimentalFollow', 'douyinWriteExperimentalUnfollow', 'douyinWriteExperimentalReply', 'autoAct']) {
+  // 2026-12-23 主人：点赞、投币这类互动默认开，只看开关；取关、弹幕和其它自动触发的开关仍默认关
+  const OWNER_ON = ['write', 'comment', 'replyComment', 'follow', 'like', 'favorite', 'coin', 'autoAct']
+  for (const key of OWNER_ON) assert.equal(config.defaults[key], true, `${key} 默认必须开`)
+  for (const key of ['reply', 'auto', 'share', 'douyin', 'browserEnabled', 'unfollow', 'danmaku', 'dmAutoReply', 'dmAutoSendVideo', 'autoShare', 'autoBrowse', 'vision', 'coinEnabled', 'danmakuEnabled', 'douyinWriteExperimentalFollow', 'douyinWriteExperimentalUnfollow', 'douyinWriteExperimentalReply']) {
     assert.equal(config.defaults[key], false, `${key} 默认必须为 false`)
   }
   // 兜底：任何默认开启的布尔键都必须在显式白名单里（只允许安全提醒/降级说明/主人确认，不是业务写开关）
   // biliShareQQ / douyinShareQQ 只决定分享要不要同时发到主人自己的 QQ
-  const SAFE_DEFAULT_ON = ['requireOwnerConfirm', 'notifyOwnerOnBlock', 'fallbackEnabled', 'autoActReport', 'biliShareQQ', 'douyinShareQQ']
+  const SAFE_DEFAULT_ON = ['requireOwnerConfirm', 'notifyOwnerOnBlock', 'fallbackEnabled', 'autoActReport', 'biliShareQQ', 'douyinShareQQ', ...OWNER_ON]
   for (const [key, value] of Object.entries(config.defaults)) {
     if (value === true) assert.ok(SAFE_DEFAULT_ON.includes(key), `${key} 默认开启但不在安全白名单里`)
   }
   assert.equal(config.defaults.douyinMaxCommentLength, 1000, '抖音评论长度上限默认 1000（数值键，不是开关）')
-  assert.equal(config.defaults.coins, 0)
+  assert.equal(config.defaults.coins, 1)
   assert.equal(config.defaults.requireOwnerConfirm, true)
   assert.equal(config.defaults.notifyOwnerOnBlock, true, '仅安全提醒默认开，不是业务写开关')
   assert.equal(config.defaults.approvalTtlSeconds, 600)
@@ -117,9 +119,9 @@ test('设置分组：按页签分（常用/自己刷视频/B 站/抖音/群友/�
   // 下拉项：选项值覆盖原默认值，默认值不变
   assert.equal(config.fields.write.kind, 'union')
   assert.deepEqual(config.fields.write.meta.items.map((n) => n.meta.value), [false, true])
-  assert.equal(config.defaults.write, false)
+  assert.equal(config.defaults.write, true)
   assert.equal(config.defaults.understandDepth, 'normal')
-  assert.equal(config.defaults.coins, 0)
+  assert.equal(config.defaults.coins, 1)
   for (const [key, opts] of Object.entries(CHOICES)) assert.ok(opts.some(([v]) => v === config.defaults[key]), key)
   // 勾选框：分享渠道、刷哪些平台不再手打，默认值都在选项里
   const { MULTI } = await import('../lib/config/labels.mjs')

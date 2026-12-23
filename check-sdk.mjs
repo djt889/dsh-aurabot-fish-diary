@@ -25,7 +25,7 @@ assert.equal(mod.name,'鱼游记');assert(mod.config)
 const expected=['fish_view_video','fish_search_video','fish_preview_video','fish_check_progress','fish_read_diary','fish_request_action','fish_list_pending','fish_approve_request','fish_reject_request','fish_read_summary','fish_share_summary','fish_manage_account','fish_browse_now','fish_search_bili','fish_search_douyin','fish_migrate_status','fish_migrate_dryrun','fish_migrate_apply','fish_migrate_rollback']
 assert.deepEqual(mod.toolNames,expected)
 const initial=typeof mod.config==='function'?mod.config({}):{}
-for(const k of ['auto','write','share','reply','autoBrowse','autoShare','dmAutoReply','dmAutoSendVideo'])assert.notEqual(initial[k],true)
+for(const k of ['auto','share','reply','autoBrowse','autoShare','dmAutoReply','dmAutoSendVideo'])assert.notEqual(initial[k],true)
 const {defineTool}=await import(pathToFileURL(join(root,'lib/src/tools/index.js')))
 let tick,commands=0,declared=null,factory=null
 const ctx={config:initial,dataDir:()=>dir,defineTool,

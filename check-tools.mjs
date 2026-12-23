@@ -194,14 +194,14 @@ test('审批边界：申请只登记不调用网关；群友不暴露审批工�
   assert.equal(a.ok, false)
   assert.match(a.message, /不能再审批/)
   // 新申请：unknown 文案
-  r = await callTool(host, ownerWhere(), 'fish_request_action', { action: 'like', url: VID })
+  r = await callTool(host, groupWhere(), 'fish_request_action', { action: 'like', url: VID })
   const job2 = /job_[a-f0-9]{32}/.exec(r.message)[0]
   runtime.gateway = { ...runtime.gateway, execute: async () => ({ status: 'unknown' }) }
   a = await callTool(host, ownerWhere(), 'fish_approve_request', { code: job2 })
   assert.equal(a.ok, true)
   assert.match(a.message, /结果不明，请站内核对，勿重试/)
   // 拒绝
-  r = await callTool(host, ownerWhere(), 'fish_request_action', { action: 'favorite', url: VID })
+  r = await callTool(host, groupWhere(), 'fish_request_action', { action: 'favorite', url: VID })
   const job3 = /job_[a-f0-9]{32}/.exec(r.message)[0]
   const rj = await callTool(host, ownerWhere(), 'fish_reject_request', { code: job3 })
   assert.equal(rj.ok, true)

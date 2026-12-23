@@ -123,7 +123,7 @@ test('设置精简：档位换算上限，合并的开关跟随主开关，主�
   assert.equal(c.groupRequestRank, 3)
   assert.equal(c.visionFrames, 3)
   // 正常档 = 旧默认值，升级后行为不变
-  assert.deepEqual(LEVELS.autoActLevel.normal, { autoActDaily: 12, autoActComments: 3, autoActFollows: 2, autoActGapMinutes: 3 })
+  assert.deepEqual(LEVELS.autoActLevel.normal, { autoActDaily: 12, autoActComments: 3, autoActFollows: 2, autoActCoins: 2, autoActGapMinutes: 3 })
   // 没有主键（旧调用 / 离线测试）：原样
   const raw = derivedConfig({ viewDaily: 1, coinEnabled: true })
   assert.equal(raw.viewDaily, 1)

@@ -10,17 +10,19 @@
  */
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { makeAppRuntime, callTool, defsFor, ownerWhere, groupWhere } from './helpers/app-fixtures.mjs'
+import { makeAppRuntime, callTool, defsFor, ownerWhere, groupWhere, DEFAULTS } from './helpers/app-fixtures.mjs'
 import { fakeClock } from './helpers/fakes.mjs'
 import { approveAndExecute } from '../lib/jobs/approve.mjs'
 
 const BILI_URL = 'https://www.bilibili.com/video/BV1xx411c7mD'
 const DOUYIN_URL = 'https://www.douyin.com/video/7300000000000000001'
 
-test('接线冒烟：15 个主人工具 / 5 个群工具；默认写开关与自动开关全关，gateway 拒绝且不触达平台', async () => {
-  const { runtime, host, config } = await makeAppRuntime({ bili: '12345', accountUid: '12345' })
-  for (const key of ['write', 'like', 'favorite', 'follow', 'unfollow', 'comment', 'replyComment', 'coin', 'danmaku', 'autoShare', 'dmAutoReply', 'dmAutoSendVideo', 'douyinWriteExperimentalFollow', 'douyinWriteExperimentalUnfollow', 'douyinWriteExperimentalReply']) {
-    assert.equal(config[key], false, `${key} 默认必须关闭`)
+test('接线冒烟：15 个主人工具 / 5 个群工具；点赞投币等默认开，总闸关时 gateway 拒绝且不触达平台', async () => {
+  const { runtime, host, config } = await makeAppRuntime({ bili: '12345', accountUid: '12345', write: false })
+  for (const key of ['like', 'favorite', 'follow', 'comment', 'replyComment', 'coin', 'autoAct']) assert.equal(DEFAULTS[key], true, `${key} 默认开`)
+  assert.equal(DEFAULTS.write, true)
+  for (const key of ['write', 'unfollow', 'danmaku', 'autoShare', 'dmAutoReply', 'dmAutoSendVideo', 'douyinWriteExperimentalFollow', 'douyinWriteExperimentalUnfollow', 'douyinWriteExperimentalReply']) {
+    assert.equal(config[key], false, `${key} 这里必须关闭`)
   }
   const ownerNames = defsFor(host, ownerWhere()).map((d) => d.name)
   const groupNames = defsFor(host, groupWhere()).map((d) => d.name)
@@ -52,7 +54,7 @@ test('接线冒烟：15 个主人工具 / 5 个群工具；默认写开关与自
   assert.equal(dyCalls, 0)
 })
 
-test('B 站点赞端到端：主人申请 → 批准 → 网关 → 真 biliWrite → 假 biliRequest → 回执 → social 入账', async () => {
+test('B 站点赞端到端：群友申请 → 主人批准 → 网关 → 真 biliWrite → 假 biliRequest → 回执 → social 入账', async () => {
   const { runtime, host, clock } = await makeAppRuntime({ write: true, like: true, accountUid: '12345', bili: '12345' })
   const calls = []
   let liked = false
@@ -63,8 +65,8 @@ test('B 站点赞端到端：主人申请 → 批准 → 网关 → 真 biliWrit
     return { code: 0, message: '0', data: {} }
   }
 
-  // 1) 群友也可以提申请；这里走主人私聊以简化身份
-  const req = await callTool(host, ownerWhere(), 'fish_request_action', { action: 'like', url: BILI_URL })
+  // 1) 群友提申请（主人自己提会直接执行，见下一条测试）
+  const req = await callTool(host, groupWhere(), 'fish_request_action', { action: 'like', url: BILI_URL })
   assert.equal(req.ok, true, JSON.stringify(req))
   assert.match(req.message, /已登记申请：job_/)
   const jobId = /已登记申请：(job_[A-Za-z0-9_-]+)/.exec(req.message)[1]
@@ -109,6 +111,25 @@ test('B 站点赞端到端：主人申请 → 批准 → 网关 → 真 biliWrit
   assert.equal(ledger.length, 1, `social 应恰好入账 1 条 like，实际 ${ledger.length}`)
   assert.equal(ledger[0].targetId, 'BV1xx411c7mD')
   assert.equal(ledger[0].receiptId, 'bili:like:BV1xx411c7mD:ok')
+})
+
+test('主人自己让它点赞：只看开关，直接执行，不用再批', async () => {
+  const { runtime, host } = await makeAppRuntime({ accountUid: '12345', bili: '12345' })
+  let liked = false
+  runtime.accounts.biliRequest = async (path) => {
+    if (path.includes('/archive/has/like')) return { code: 0, message: '0', data: { like: liked ? 1 : 0 } }
+    if (path.includes('/archive/like')) { liked = true; return { code: 0, message: '0', data: {} } }
+    return { code: 0, message: '0', data: {} }
+  }
+  const req = await callTool(host, ownerWhere(), 'fish_request_action', { action: 'like', url: BILI_URL })
+  assert.equal(req.ok, true, JSON.stringify(req))
+  assert.match(req.message, /^已完成：点赞。回执号：bili:like:BV1xx411c7mD:ok/, req.message)
+  const jobId = /job_[A-Za-z0-9]+/.exec(req.message)[0]
+  assert.equal((await runtime.jobs.get(jobId)).state, 'done')
+  // 开关关掉就不做，也不会变成待审
+  const off = await makeAppRuntime({ accountUid: '12345', bili: '12345', favorite: false })
+  const r2 = await callTool(off.host, ownerWhere(), 'fish_request_action', { action: 'favorite', url: BILI_URL })
+  assert.doesNotMatch(r2.message, /已完成|已登记申请/, r2.message)
 })
 
 test('gateway #16：probe 判定目标非法（invalid / INVALID_INPUT）按本地 INVALID_INPUT 失败，不调用执行器也不触发降级话术', async () => {

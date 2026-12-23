@@ -42,7 +42,9 @@ test('isAutonomyIntent：缺任一条件都不放行；白名单不含投币/弹
   assert.equal(isAutonomyIntent(autoIntent({ actor: OWNER }), 'like', cfg), false)
   assert.equal(isAutonomyIntent(autoIntent({ origin: { kind: 'group' } }), 'like', cfg), false)
   assert.equal(isAutonomyIntent(autoIntent({ approvalId: 'job_x' }), 'like', cfg), false)
-  for (const a of ['coin', 'danmaku', 'unfollow', 'replyComment', 'share', 'dmReply']) {
+  // 2026-12-23 起投币也只看开关
+  assert.equal(isAutonomyIntent(autoIntent({ action: 'coin' }), 'coin', cfg), true)
+  for (const a of ['danmaku', 'unfollow', 'replyComment', 'share', 'dmReply']) {
     assert.equal(AUTONOMY_ACTIONS.has(a), false, a)
     assert.equal(isAutonomyIntent(autoIntent({ action: a }), a, cfg), false, a)
   }
@@ -159,6 +161,20 @@ test('autoact：每日上限、评论上限；坏评论不发；重复评论不�
   assert.equal(commentProblem('我是AI觉得不错'), 'self-reveal')
   assert.equal(commentProblem('支持！'), 'empty-praise')
   assert.equal(commentProblem('结尾那段转场处理得好自然'), '')
+})
+
+test('autoact：投币只看开关，只在 B 站、按设置的个数投，每天有上限', async () => {
+  const t = makeAutoAct({ config: { coin: true, coins: 1, autoActCoins: 1, autoActGapMinutes: 1 }, decision: { coin: true, why: '做得太用心了' } })
+  assert.deepEqual(t.autoact.allowedActions('douyin').includes('coin'), false)
+  const r1 = await t.autoact.afterView(VIDEO)
+  assert.deepEqual(r1.done.map((x) => [x.action, x.ok]), [['coin', true]])
+  assert.equal(t.calls[0].action, 'coin')
+  assert.deepEqual(t.calls[0].payload, { coins: 1 })
+  t.clock.advance(5 * MIN)
+  const r2 = await t.autoact.afterView({ ...VIDEO, videoId: 'BV1zz411c7zz', url: 'https://www.bilibili.com/video/BV1zz411c7zz' })
+  assert.equal(r2.done.length, 0, '投币已到每日上限')
+  // 每次投 0 个就等于关
+  assert.equal(makeAutoAct({ config: { coin: true, coins: 0 } }).autoact.allowedActions('bili').includes('coin'), false)
 })
 
 test('autoact：平台拦截后本轮停手；模型不可用就什么都不做', async () => {

@@ -743,7 +743,7 @@ test('schema 默认：fallback 模块唯一声明 fallbackEnabled=true 与多条
 
 test('接线（真实 createApp + 网关 + 工具 transport）：平台验证失败 → gateway 结果附 fallback，只私聊主人、不向平台私信回话', async () => {
   const { makeRuntime } = await import('./fixtures/tools/harness.mjs')
-  const { runtime, host, clock, registered } = await makeRuntime({ write: true, dmAutoReply: true })
+  const { runtime, host, clock, registered } = await makeRuntime({ write: true, dmAutoReply: true, comment: false })
   try {
     const delivered = []
     host.bots.get = () => ({

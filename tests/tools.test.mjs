@@ -616,7 +616,7 @@ test('N13：没有 runtime 时 register 抛 NOT_CONFIGURED，不再被空的 rt(
 test('N3 工具回显脱敏：list_pending / check_progress 不显示 URL 敏感参数与正文凭据', async () => {
   const { runtime, host } = await makeRuntime()
   runtime.biliRead = fakeBiliReader()
-  const req = await callTool(host, ownerWhere(), 'fish_request_action', {
+  const req = await callTool(host, groupWhere({}, '20002', 2), 'fish_request_action', {
     action: 'comment',
     url: 'https://www.bilibili.com/video/BV1xx411c7mD?token=abc123',
     text: '评论 13800138000 token=abc123 正常文字',
@@ -638,7 +638,7 @@ test('list_pending 每页 5 条；空列表「暂无待审。」', async () => {
   let lp = await callTool(host, ownerWhere(), 'fish_list_pending', {})
   assert.deepEqual(lp, { ok: true, message: '暂无待审。' })
   for (let i = 0; i < 7; i++) {
-    const r = await callTool(host, ownerWhere(), 'fish_request_action', { action: 'like', url: `https://www.bilibili.com/video/BV1xx411c7m${'ABCDEFG'[i]}` })
+    const r = await callTool(host, groupWhere({}, `2100${i}`, 2), 'fish_request_action', { action: 'like', url: `https://www.bilibili.com/video/BV1xx411c7m${'ABCDEFG'[i]}` })
     assert.equal(r.ok, true)
   }
   lp = await callTool(host, ownerWhere(), 'fish_list_pending', {})
