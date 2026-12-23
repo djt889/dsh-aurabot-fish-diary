@@ -45,5 +45,5 @@ Licensed under CC BY-NC-SA 4.0.
 五、发布者
   发布者：djt889（GitHub 账号，https://github.com/djt889）。
   源码仓库：https://github.com/djt889/dsh-aurabot-fish-diary
-  包名沿用 @dafeiyu/fish-diary（与已安装用户的数据目录保持一致）。
+  包名 @djt889/fish-diary（2026-12-23 由 @dafeiyu 改名，线上数据已迁移）。
   问题反馈请走上述仓库的 Issues。

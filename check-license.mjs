@@ -17,7 +17,7 @@ const COMMIT = '64e30a7f01c837be8959f5a122e0c0543796ec05'
 const pkg = JSON.parse(read('package.json'))
 assert.equal(pkg.license, 'CC-BY-NC-SA-4.0', 'package.json license 必须是 CC-BY-NC-SA-4.0')
 assert.ok(pkg.author && pkg.author.length > 0, 'package.json 需要 author')
-assert.equal(pkg.name, '@dafeiyu/fish-diary', '包名暂留 @dafeiyu/fish-diary')
+assert.equal(pkg.name, '@djt889/fish-diary', '包名 @djt889/fish-diary')
 assert.ok(String(pkg.author).includes('djt889'), 'author 应为发布者 djt889')
 
 for (const p of ['LICENSE', 'THIRD_PARTY/bilibili-browse/LICENSE', 'vendor/bilibili-browse-64e30a7/LICENSE']) {

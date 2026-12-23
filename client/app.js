@@ -138,7 +138,7 @@
     nav.appendChild(set)
   }
 
-  var SETTINGS_TAB = 'ext:dafeiyu/fish-diary'
+  var SETTINGS_TAB = 'ext:djt889/fish-diary'
 
   /** 让外层 AuraBot 控制台切到鱼游记设置页：同源时走宿主自己的 popstate 路由（不刷新），否则整页跳转。 */
   function openSettings() {

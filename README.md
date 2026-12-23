@@ -93,7 +93,7 @@
   [`THIRD_PARTY/bilibili-browse/`](THIRD_PARTY/bilibili-browse/)；不改写
   上游历史，也不声称获得作者额外授权或背书。
 - 修改说明见 [`CHANGES.md`](CHANGES.md)。
-- 发布者：**djt889**（[GitHub](https://github.com/djt889)）。包名沿用 `@dafeiyu/fish-diary`，问题反馈请到
+- 发布者：**djt889**（[GitHub](https://github.com/djt889)）。包名 `@djt889/fish-diary`，问题反馈请到
   [仓库 Issues](https://github.com/djt889/dsh-aurabot-fish-diary/issues)。
 
 ## 开发与测试
