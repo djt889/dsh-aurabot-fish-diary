@@ -31,6 +31,7 @@
     like: '点赞', favorite: '收藏', follow: '关注', unfollow: '取消关注', comment: '发布评论',
     replyComment: '回复评论', coin: '投币', danmaku: '发送弹幕', share: '分享到群',
     dmReply: '私信回复', dmSendVideo: '私信发送视频',
+    collectSticker: '收藏表情',
   }
   const DIARY_SCOPES = { live: '当前账号', legacy: '旧网上冲浪记录' }
   const DEPTH_LABELS = { fast: '快读', normal: '常规', deep: '细看' }
