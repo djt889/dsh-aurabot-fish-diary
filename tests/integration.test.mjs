@@ -26,8 +26,8 @@ test('接线冒烟：15 个主人工具 / 5 个群工具；点赞投币等默认
   }
   const ownerNames = defsFor(host, ownerWhere()).map((d) => d.name)
   const groupNames = defsFor(host, groupWhere()).map((d) => d.name)
-  assert.equal(ownerNames.length, 20)
-  assert.deepEqual(groupNames.sort(), ['fish_check_progress', 'fish_read_diary', 'fish_request_action', 'fish_search_video', 'fish_view_video'])
+  assert.equal(ownerNames.length, 8)
+  assert.deepEqual(groupNames.sort(), ['fish_read_diary', 'fish_request_action', 'fish_requests', 'fish_search_video', 'fish_view_video'])
 
   // 真实创建：账号注册已成功把 bilibili 服务 provide 出来（tools.step 3b 已执行）
   assert.ok(host.provided.has('bilibili'), 'accounts.register 应 provide bilibili')
@@ -78,12 +78,12 @@ test('B 站点赞端到端：群友申请 → 主人批准 → 网关 → 真 bi
   assert.equal(calls.length, 0, '登记申请阶段不应触达平台')
 
   // 2) 待审列表能看到它
-  const pending = await callTool(host, ownerWhere(), 'fish_list_pending', {})
+  const pending = await callTool(host, ownerWhere(), 'fish_requests', { op: 'list' })
   assert.equal(pending.ok, true)
   assert.ok(pending.message.includes(jobId))
 
-  // 3) 批准并执行（真实 tools.fish_approve_request → jobs.approve → gateway.execute → biliWrite）
-  const appr = await callTool(host, ownerWhere(), 'fish_approve_request', { code: jobId })
+  // 3) 批准并执行（真实 tools.fish_requests op=approve → jobs.approve → gateway.execute → biliWrite）
+  const appr = await callTool(host, ownerWhere(), 'fish_requests', { op: 'approve', code: jobId })
   assert.equal(appr.ok, true, JSON.stringify(appr))
   assert.match(appr.message, /已批准并完成：点赞。回执号：bili:like:/, appr.message)
 
@@ -463,7 +463,7 @@ test('抖音评论遇验证码（PLATFORM_VERIFY）→ 原 QQ 群会话发降级
   assert.equal(host.sent.length, 0)
 
   // 2) 主人在私聊里批准 → 网关执行 → 抖音验证码失败 → 降级：群里话术 + 主人私聊通知
-  const appr = await callTool(host, ownerWhere(), 'fish_approve_request', { code: jobId })
+  const appr = await callTool(host, ownerWhere(), 'fish_requests', { op: 'approve', code: jobId })
   assert.equal(appr.ok, true, JSON.stringify(appr))
   assert.match(appr.message, /验证|没有发出去|没发出去|失败|没能/, appr.message)
   assert.equal(writeCalls, 1, '验证码失败后不得自动重试')
@@ -494,7 +494,7 @@ test('抖音评论遇验证码（PLATFORM_VERIFY）→ 原 QQ 群会话发降级
   assert.equal(rows[0].at, clock.now())
 
   // 4) 再次批准同一工单：已不是 approved，不会再执行、不会再发话术
-  const again = await callTool(host, ownerWhere(), 'fish_approve_request', { code: jobId })
+  const again = await callTool(host, ownerWhere(), 'fish_requests', { op: 'approve', code: jobId })
   assert.notEqual(again.ok, true)
   assert.equal(writeCalls, 1)
   assert.equal(host.sent.length, 2)

@@ -201,7 +201,7 @@ test('fix7 端到端：分享/待办/平台私信/QQ/降级/recordAttempt 七面
     },
     idempotencyKey: 'e2e-privacy-job-1',
   }
-  // job1 保持 pending：供工具 fish_list_pending / fish_check_progress 读取。
+  // job1 保持 pending：供工具 fish_requests op=list / op=progress 读取。
   const job1 = await runtime.jobs.create(jobInput)
   assert.ok(job1 && job1.id, '待办单应创建成功')
   // recordAttempt 只对 approved 单生效（供主人开闸后再批）：另建一单并审批（不执行），带上敏感原因。
@@ -291,11 +291,11 @@ test('fix7 端到端：分享/待办/平台私信/QQ/降级/recordAttempt 七面
   assert.equal(db.jobs[job1.id].target.url.includes(TOKEN_Q), false)
   assert.ok(JSON.stringify(db.jobs[job1.id].exec || {}).length > 0, '执行所需原文应仍在 exec（仅此白名单）')
 
-  const toolPending = await callTool(host, ownerWhere(), 'fish_list_pending', {})
-  const toolProgress = await callTool(host, ownerWhere(), 'fish_check_progress', { code: job1.id })
-  assert.equal(toolPending.ok, true, `fish_list_pending 应成功：${safeJson(toolPending)}`)
+  const toolPending = await callTool(host, ownerWhere(), 'fish_requests', { op: 'list' })
+  const toolProgress = await callTool(host, ownerWhere(), 'fish_requests', { op: 'progress', code: job1.id })
+  assert.equal(toolPending.ok, true, `fish_requests op=list 应成功：${safeJson(toolPending)}`)
   assert.equal(toolPending.message.includes(job1.id), true, '待审列表应列出刚创建的单')
-  assert.equal(toolProgress.ok, true, `fish_check_progress 应成功：${safeJson(toolProgress)}`)
+  assert.equal(toolProgress.ok, true, `fish_requests op=progress 应成功：${safeJson(toolProgress)}`)
   assert.equal(toolProgress.message.includes(job1.id), true, '进度查询应包含单号')
   const jobPublic = runtime.jobs.get(job1.id)
   assert.ok(jobPublic, 'jobs.get 应返回公开视图')
@@ -308,8 +308,8 @@ test('fix7 端到端：分享/待办/平台私信/QQ/降级/recordAttempt 七面
     '通知中心 notify.view()': await runtime.notify.view(),
     '总线事件 bus': events,
     '面板状态 panel.state()': await runtime.panel.state(),
-    '工具返回 fish_list_pending': toolPending,
-    '工具返回 fish_check_progress': toolProgress,
+    '工具返回 fish_requests op=list': toolPending,
+    '工具返回 fish_requests op=progress': toolProgress,
     'jobs.get 公开视图': [jobPublic, runtime.jobs.get(jobAttempted.id)],
     '分享草稿 offer 返回': draft,
     '分享 get/list/recent': [storedDraft, await runtime.sharecenter.list({}), await runtime.sharecenter.recent('scope-e2e')],

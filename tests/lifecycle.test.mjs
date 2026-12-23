@@ -87,7 +87,7 @@ test('生命周期：start 接线（工具 + 60s 定时器 + 面板路由），d
   assert.equal(host.toolUnregisters, 1, 'ctx.tool 返回的反注册句柄必须被调用一次')
   // 旧定义闭包仍可被拿到，但调它们必须被停用挡下（不写盘）
   const beforeDispose = JSON.stringify(runtime.store.snapshot())
-  const staleTool = await callTool(host, ownerWhere(), 'fish_share_summary', { text: 'DISPOSED-WRITE-MARKER' })
+  const staleTool = await callTool(host, ownerWhere(), 'fish_summary', { op: 'append', text: 'DISPOSED-WRITE-MARKER' })
   assert.equal(staleTool.ok, false)
   assert.equal(staleTool.message, '模块已停用')
   assert.equal(JSON.stringify(runtime.store.snapshot()), beforeDispose)
@@ -113,7 +113,7 @@ test('生命周期：start 接线（工具 + 60s 定时器 + 面板路由），d
   // 重新 start 后 store 已重新开放、工具可用
   await runtime.store.transact((db) => { db.diary.push({ id: 'reopen-ok' }) })
   assert.equal(runtime.store.snapshot().diary.some((x) => x.id === 'reopen-ok'), true)
-  const freshTool = await callTool(host, ownerWhere(), 'fish_list_pending', {})
+  const freshTool = await callTool(host, ownerWhere(), 'fish_requests', { op: 'list' })
   assert.equal(freshTool.ok, true)
 
   await runtime.stop()

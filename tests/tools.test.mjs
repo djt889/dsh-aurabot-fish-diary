@@ -10,7 +10,7 @@ import { createTools, toolNames } from '../lib/tools/index.mjs'
 import { stableKey } from '../lib/core/ids.mjs'
 
 const OWNER_TOOLS = [...toolNames]
-const PUBLIC_5 = ['fish_view_video', 'fish_search_video', 'fish_check_progress', 'fish_read_diary', 'fish_request_action'].sort()
+const PUBLIC_5 = ['fish_view_video', 'fish_search_video', 'fish_requests', 'fish_read_diary', 'fish_request_action'].sort()
 
 function fakeBiliReader(over = {}) {
   const calls = []
@@ -64,10 +64,10 @@ function fakeDouyinReader(over = {}) {
 }
 
 // ───────────── 可见性 ─────────────
-test('注册：工具名 20 个、ctx.tool 工厂一次、命令零注册、心跳 60s，重复注册幂等', async () => {
+test('注册：工具名 8 个、ctx.tool 工厂一次、命令零注册、心跳 60s，重复注册幂等', async () => {
   const { runtime, host, registered } = await makeRuntime()
-  assert.equal(registered.registered, 20)
-  assert.equal(registered.names.length, 20)
+  assert.equal(registered.registered, 8)
+  assert.equal(registered.names.length, 8)
   assert.equal(host.factories.length, 1)
   assert.deepEqual(host.factories[0].names, OWNER_TOOLS)
   assert.equal(host.commandCalls, 0)
@@ -80,16 +80,17 @@ test('注册：工具名 20 个、ctx.tool 工厂一次、命令零注册、心�
   assert.equal(again.registered, 0)
   assert.equal(again.already, true)
   assert.equal(host.toolCalls, 1)
-  assert.ok(Array.isArray(toolNames) && toolNames.length === 20)
-  for (const name of ['fish_view_video', 'fish_search_video', 'fish_preview_video', 'fish_list_pending', 'fish_approve_request', 'fish_reject_request', 'fish_manage_account', 'fish_browse_now', 'fish_search_bili', 'fish_search_douyin']) {
-    assert.ok(toolNames.includes(name), name)
+  assert.deepEqual([...toolNames], ['fish_view_video', 'fish_search_video', 'fish_read_diary', 'fish_request_action', 'fish_requests', 'fish_summary', 'fish_manage_account', 'fish_browse'])
+  // 合并前的旧名和迁移工具都不再注册
+  for (const name of ['fish_preview_video', 'fish_check_progress', 'fish_list_pending', 'fish_approve_request', 'fish_reject_request', 'fish_read_summary', 'fish_share_summary', 'fish_browse_now', 'fish_search_bili', 'fish_search_douyin', 'fish_search_comments', 'fish_migrate_status', 'fish_migrate_dryrun', 'fish_migrate_apply', 'fish_migrate_rollback']) {
+    assert.equal(toolNames.includes(name), false, name)
   }
 })
 
-test('可见性：主人私聊 20 个；授权群只 5 个公共工具；陌生人/未授权群/错 bot/错 selfId/错平台/authority<1 为 []', async () => {
+test('可见性：主人私聊 8 个；授权群只 5 个公共工具；陌生人/未授权群/错 bot/错 selfId/错平台/authority<1 为 []', async () => {
   const { host } = await makeRuntime()
   const ownerNames = namesFor(host, ownerWhere())
-  assert.equal(ownerNames.length, 20)
+  assert.equal(ownerNames.length, 8)
   assert.deepEqual([...ownerNames].sort(), [...OWNER_TOOLS].sort())
 
   const g = namesFor(host, groupWhere())
@@ -144,12 +145,12 @@ test('执行前复核：拿到的定义在会话变陌生/变群聊后仍拒绝�
   assert.deepEqual(r, { ok: false, message: '仅限已绑定的主人私聊或授权群。' })
   // 工厂按主人给了定义，execute 时会话被换成授权群 → 主人专属工具固定拒绝
   const asGroup = () => ({ target: groupWhere().target, session: groupWhere().session })
-  const g = await callToolAs(host, 'fish_list_pending', {}, asGroup)
+  const g = await callToolAs(host, 'fish_requests', { op: 'list' }, asGroup)
   assert.deepEqual(g, { ok: false, message: '该工具仅限绑定主人私聊。' })
-  const g2 = await callToolAs(host, 'fish_read_summary', {}, asGroup)
+  const g2 = await callToolAs(host, 'fish_summary', { op: 'read' }, asGroup)
   assert.equal(g2.message, '该工具仅限绑定主人私聊。')
   // 群友在群里也拿不到主人专属工具（工厂不出现在定义里）
-  for (const name of ['fish_list_pending', 'fish_read_summary', 'fish_approve_request', 'fish_browse_now']) {
+  for (const name of ['fish_summary', 'fish_browse', 'fish_manage_account']) {
     assert.equal(namesFor(host, groupWhere()).includes(name), false, name)
   }
   assert.equal(reader.calls.length, 0)
@@ -263,15 +264,11 @@ test('search_video：每站最多 3 条、去重、规范链接；群内 B 站�
   const off = await makeRuntime({ douyin: false })
   off.runtime.biliRead = fakeBiliReader()
   off.runtime.douyinRead = fakeDouyinReader()
-  const ro = await callTool(off.host, ownerWhere(), 'fish_search_douyin', { query: '猫' })
+  const ro = await callTool(off.host, ownerWhere(), 'fish_search_video', { site: 'douyin', query: '猫' })
   assert.equal(ro.ok, true)
   assert.match(ro.message, /没开启|没有找到/)
   assert.equal(off.runtime.douyinRead.calls.length, 0)
-  // aliases 仅主人：群里不暴露；拿到主人定义后切到群会话也会被拒
-  assert.equal(namesFor(host, groupWhere()).includes('fish_search_bili'), false)
-  const ga = await callToolAs(host, 'fish_search_bili', { query: '猫' }, () => ({ target: groupWhere().target, session: groupWhere().session }))
-  assert.equal(ga.ok, false)
-  assert.equal(ga.message, '该工具仅限绑定主人私聊。')
+  // 原 fish_search_bili / fish_search_douyin 已并入 site 参数（上面 site:'douyin' 即原 search_douyin）
   // 参数校验
   for (const args of [{}, { query: '' }, { query: 'x'.repeat(61) }, { query: 'a\nb' }, { query: '猫', site: 'kuaishou' }, { query: '猫', extra: 1 }]) {
     const rr = await callTool(host, ownerWhere(), 'fish_search_video', args)
@@ -287,23 +284,23 @@ test('preview_video：仅主人、最多 3 条标题+链接、不调用 browse.r
     preview: async (site, opts) => { previewArgs = [site, opts]; return { items: [{ title: '一', url: 'https://www.bilibili.com/video/BV1aa411c7mA' }, { title: '二', url: 'https://www.bilibili.com/video/BV1bb411c7mB' }, { title: '三', url: 'https://www.bilibili.com/video/BV1cc411c7mC' }, { title: '四', url: 'https://www.bilibili.com/video/BV1dd411c7mD' }] } },
     run: async () => { runs += 1; return { viewed: 0 } },
   }
-  const r = await callTool(host, ownerWhere(), 'fish_preview_video', { site: 'bili', term: '猫' })
+  const r = await callTool(host, ownerWhere(), 'fish_browse', { op: 'preview', site: 'bili', term: '猫' })
   assert.equal(r.ok, true)
   assert.deepEqual(previewArgs, ['bili', { term: '猫' }])
   assert.match(r.message, /不写历史/)
   const items = r.message.split('\n').filter((l) => /^\d+\. /.test(l))
   assert.equal(items.length, 3)
   assert.equal(runs, 0)
-  const g = await callTool(host, groupWhere(), 'fish_preview_video', { site: 'bili' })
+  const g = await callTool(host, groupWhere(), 'fish_browse', { op: 'preview', site: 'bili' })
   assert.equal(g.hidden, true)
-  assert.equal(namesFor(host, groupWhere()).includes('fish_preview_video'), false)
-  const gAs = await callToolAs(host, 'fish_preview_video', { site: 'bili' }, () => ({ target: groupWhere().target, session: groupWhere().session }))
+  assert.equal(namesFor(host, groupWhere()).includes('fish_browse'), false)
+  const gAs = await callToolAs(host, 'fish_browse', { op: 'preview', site: 'bili' }, () => ({ target: groupWhere().target, session: groupWhere().session }))
   assert.equal(gAs.message, '该工具仅限绑定主人私聊。')
-  const bad = await callTool(host, ownerWhere(), 'fish_preview_video', { site: 'kuaishou' })
+  const bad = await callTool(host, ownerWhere(), 'fish_browse', { op: 'preview', site: 'kuaishou' })
   assert.equal(bad.ok, false)
   // 空结果
   runtime.browse = { preview: async () => ({ items: [], reason: '暂时没有推荐' }) }
-  const empty = await callTool(host, ownerWhere(), 'fish_preview_video', { site: 'bili' })
+  const empty = await callTool(host, ownerWhere(), 'fish_browse', { op: 'preview', site: 'bili' })
   assert.equal(empty.message, '暂时没有推荐')
 })
 
@@ -335,7 +332,7 @@ test('preview_video：W8 英文诊断串翻成中文再回给用户，不回显�
   }
   for (const [code, needle] of Object.entries(expected)) {
     reason = code
-    const r = await callTool(host, ownerWhere(), 'fish_preview_video', { site: 'bili' })
+    const r = await callTool(host, ownerWhere(), 'fish_browse', { op: 'preview', site: 'bili' })
     assert.equal(r.ok, true, code)
     assert.ok(r.message.includes(needle), `${code} → ${r.message}`)
     assert.ok(!r.message.includes(code), `${code} 不应回显英文诊断：${r.message}`)
@@ -344,14 +341,14 @@ test('preview_video：W8 英文诊断串翻成中文再回给用户，不回显�
   }
   // 未知英文诊断串也不回显；中文原因原样保留
   reason = 'SOME_NEW_BACKEND_CODE'
-  let r = await callTool(host, ownerWhere(), 'fish_preview_video', { site: 'douyin' })
+  let r = await callTool(host, ownerWhere(), 'fish_browse', { op: 'preview', site: 'douyin' })
   assert.ok(!r.message.includes('SOME_NEW_BACKEND_CODE'))
   assert.ok(/[\u4e00-\u9fff]/.test(r.message))
   reason = '暂时没有推荐'
-  r = await callTool(host, ownerWhere(), 'fish_preview_video', { site: 'bili' })
+  r = await callTool(host, ownerWhere(), 'fish_browse', { op: 'preview', site: 'bili' })
   assert.equal(r.message, '暂时没有推荐')
   reason = ''
-  r = await callTool(host, ownerWhere(), 'fish_preview_video', { site: 'bili' })
+  r = await callTool(host, ownerWhere(), 'fish_browse', { op: 'preview', site: 'bili' })
   assert.equal(r.message, '暂时没有可试读的内容。')
 })
 
@@ -394,47 +391,67 @@ test('申请全流程：request_action 只登记 → list_pending → approve（
   assert.equal(Object.keys(runtime.store.snapshot().jobs).length, 1)
 
   // 群友只能查自己的申请
-  let p = await callTool(host, groupWhere({}, '20003', 2), 'fish_check_progress', { code: jobId })
+  let p = await callTool(host, groupWhere({}, '20003', 2), 'fish_requests', { op: 'progress', code: jobId })
   assert.equal(p.ok, true)
   assert.equal(p.message, '只能查询自己提交的申请。')
   clock.advance(5000)
-  p = await callTool(host, groupWhere({}, '20002', 2), 'fish_check_progress', { code: jobId })
+  p = await callTool(host, groupWhere({}, '20002', 2), 'fish_requests', { op: 'progress', code: jobId })
   assert.equal(p.ok, true)
   assert.match(p.message, /待审/)
   assert.match(p.message, new RegExp(jobId))
   assert.match(p.message, /评论/)
   assert.doesNotMatch(p.message, /审批人|reviewer|10001/)
   // 不存在的编号
-  assert.equal((await callTool(host, ownerWhere(), 'fish_check_progress', { code: 'job_' + '0'.repeat(32) })).message, '没有找到该编号的申请。')
-  assert.equal((await callTool(host, ownerWhere(), 'fish_check_progress', { code: 'not-a-code' })).message, '没有找到该编号的申请。')
-  // 群友不能看待审列表、不能批准/拒绝
-  for (const name of ['fish_list_pending', 'fish_approve_request', 'fish_reject_request']) {
-    assert.equal(namesFor(host, groupWhere({}, '20002', 2)).includes(name), false, name)
-    const x = await callToolAs(host, name, { code: jobId }, () => ({ target: groupWhere({}, '20002', 2).target, session: groupWhere({}, '20002', 2).session }))
-    assert.equal(x.ok, false)
-    assert.equal(x.message, '该工具仅限绑定主人私聊。')
+  assert.equal((await callTool(host, ownerWhere(), 'fish_requests', { op: 'progress', code: 'job_' + '0'.repeat(32) })).message, '没有找到该编号的申请。')
+  assert.equal((await callTool(host, ownerWhere(), 'fish_requests', { op: 'progress', code: 'not-a-code' })).message, '没有找到该编号的申请。')
+  // 群友不能看待审列表、不能批准/拒绝：fish_requests 群里可见，但定义只列 progress，手写其它 op 也被拒
+  const gw = groupWhere({}, '20002', 2)
+  const gDef = defsFor(host, gw).find((d) => d.name === 'fish_requests')
+  assert.deepEqual(gDef.properties.op.enum, ['progress'])
+  assert.equal('page' in gDef.properties, false)
+  let gwExec = 0
+  const realExec = runtime.gateway.execute
+  runtime.gateway = { ...runtime.gateway, execute: async (...a) => { gwExec += 1; return realExec(...a) } }
+  for (const op of ['list', 'approve', 'reject', 'APPROVE', ' approve ', '', undefined]) {
+    const x = await callTool(host, gw, 'fish_requests', { op, code: jobId })
+    assert.deepEqual(x, { ok: false, message: '该工具仅限绑定主人私聊。' }, String(op))
+    // 群主（authority=5）在群里也一样
+    const y = await callTool(host, groupWhere({}, '30003', 5), 'fish_requests', { op, code: jobId })
+    assert.equal(y.message, '该工具仅限绑定主人私聊。', String(op))
   }
+  // 参数不是对象 / 缺 op：同样按主人专属拒绝，不落到任何处理函数
+  for (const bad of [null, 'approve', ['approve']]) {
+    assert.equal((await callTool(host, gw, 'fish_requests', bad)).message, '该工具仅限绑定主人私聊。')
+  }
+  // 主人拿到的定义在执行时被换成群会话：approve 被拒
+  const asG = await callToolAs(host, 'fish_requests', { op: 'approve', code: jobId }, () => ({ target: gw.target, session: gw.session }))
+  assert.equal(asG.message, '该工具仅限绑定主人私聊。')
+  assert.equal(gwExec, 0)
+  assert.equal(runtime.store.snapshot().jobs[jobId].state, 'pending')
+  runtime.gateway = { ...runtime.gateway, execute: realExec }
+  // 未知 op（主人）：报 op 取值
+  assert.match((await callTool(host, ownerWhere(), 'fish_requests', { op: 'delete', code: jobId })).message, /op 只能是 progress、list、approve、reject/)
   // 主人列出待审
-  let lp = await callTool(host, ownerWhere(), 'fish_list_pending', {})
+  let lp = await callTool(host, ownerWhere(), 'fish_requests', { op: 'list' })
   assert.equal(lp.ok, true)
   assert.match(lp.message, new RegExp(jobId))
   assert.match(lp.message, /共 1 条/)
 
   // 批准：假网关 done → 回执号
   runtime.gateway = { ...runtime.gateway, execute: async () => ({ status: 'done', receipt: { id: 'rcpt_001' }, requestId: jobId }) }
-  let ap = await callTool(host, ownerWhere(), 'fish_approve_request', { code: jobId })
+  let ap = await callTool(host, ownerWhere(), 'fish_requests', { op: 'approve', code: jobId })
   assert.equal(ap.ok, true)
   assert.match(ap.message, /回执号：rcpt_001/)
   assert.match(ap.message, /已批准并完成/)
   // 真实网关会把单子推进到 done 并写回执；这里用的是假网关，手动补上终态以验证进度渲染
   await runtime.store.transact((db) => { db.jobs[jobId].state = 'done'; db.jobs[jobId].receipt = { id: 'rcpt_001' } })
   // 重复审批被拒
-  ap = await callTool(host, ownerWhere(), 'fish_approve_request', { code: jobId })
+  ap = await callTool(host, ownerWhere(), 'fish_requests', { op: 'approve', code: jobId })
   assert.equal(ap.ok, false)
   assert.match(ap.message, /不能再审批/)
   // 查进度：done 显示回执
   clock.advance(5000)
-  p = await callTool(host, groupWhere({}, '20002', 2), 'fish_check_progress', { code: jobId })
+  p = await callTool(host, groupWhere({}, '20002', 2), 'fish_requests', { op: 'progress', code: jobId })
   assert.match(p.message, /已确认/)
   assert.match(p.message, /回执号：rcpt_001/)
 
@@ -447,34 +464,34 @@ test('申请全流程：request_action 只登记 → list_pending → approve（
   const jFailed = await mk('失败1')
   const jBlocked = await mk('未配置1')
   runtime.gateway = { ...runtime.gateway, execute: async () => ({ status: 'unknown', reason: { code: 'UNKNOWN_SENT', message: '不确定' } }) }
-  let u = await callTool(host, ownerWhere(), 'fish_approve_request', { code: jUnknown })
+  let u = await callTool(host, ownerWhere(), 'fish_requests', { op: 'approve', code: jUnknown })
   assert.equal(u.ok, true)
   assert.match(u.message, /结果不明，请站内核对，勿重试/)
   await runtime.store.transact((db) => { db.jobs[jUnknown].state = 'unknown' })
   runtime.gateway = { ...runtime.gateway, execute: async () => ({ status: 'failed', reason: { code: 'PLATFORM_VERIFY', message: '平台要验证码' } }) }
-  let f = await callTool(host, ownerWhere(), 'fish_approve_request', { code: jFailed })
+  let f = await callTool(host, ownerWhere(), 'fish_requests', { op: 'approve', code: jFailed })
   assert.equal(f.ok, true)
   assert.match(f.message, /这次没有执行/)
   assert.match(f.message, /平台要验证码/)
   runtime.gateway = { ...runtime.gateway, execute: async () => ({ status: 'not_configured', reason: { code: 'NOT_CONFIGURED', message: '没有写入执行器' } }) }
-  let b = await callTool(host, ownerWhere(), 'fish_approve_request', { code: jBlocked })
+  let b = await callTool(host, ownerWhere(), 'fish_requests', { op: 'approve', code: jBlocked })
   assert.equal(b.ok, true)
   assert.match(b.message, /发布通道尚未接入/)
   // unknown 后进度文案
   clock.advance(5000)
-  const pu = await callTool(host, ownerWhere(), 'fish_check_progress', { code: jUnknown })
+  const pu = await callTool(host, ownerWhere(), 'fish_requests', { op: 'progress', code: jUnknown })
   assert.match(pu.message, /结果不明，请站内核对，勿重试/)
   // 拒绝一条新申请
   const jRej = await mk('拒绝1')
-  const rj = await callTool(host, ownerWhere(), 'fish_reject_request', { code: jRej })
+  const rj = await callTool(host, ownerWhere(), 'fish_requests', { op: 'reject', code: jRej })
   assert.equal(rj.ok, true)
   assert.match(rj.message, /已拒绝/)
   assert.equal(runtime.store.snapshot().jobs[jRej].state, 'rejected')
   // 不存在的批准/拒绝
-  assert.equal((await callTool(host, ownerWhere(), 'fish_approve_request', { code: 'job_' + 'f'.repeat(32) })).message, '没有找到该编号的申请。')
-  assert.equal((await callTool(host, ownerWhere(), 'fish_reject_request', { code: 'bad' })).message, '没有找到该编号的申请。')
+  assert.equal((await callTool(host, ownerWhere(), 'fish_requests', { op: 'approve', code: 'job_' + 'f'.repeat(32) })).message, '没有找到该编号的申请。')
+  assert.equal((await callTool(host, ownerWhere(), 'fish_requests', { op: 'reject', code: 'bad' })).message, '没有找到该编号的申请。')
   // 待审清空（都处理过了）；提示用默认 ttl 600s
-  lp = await callTool(host, ownerWhere(), 'fish_list_pending', {})
+  lp = await callTool(host, ownerWhere(), 'fish_requests', { op: 'list' })
   // 列表只剩未过期 pending；所有已处理 → 暂无（或已过期）
   assert.ok(lp.ok === true)
   assert.match(lp.message, /暂无待审|待审申请/)
@@ -494,7 +511,7 @@ test('批准被开关挡住：executed:false + status/reason + 开闸提示；�
     if (calls === 1) return { status: 'blocked', reason: { code: 'WRITE_DISABLED', message: '主人还没打开对外写入的总开关，这次先不乱动啦。' } }
     return { status: 'done', receipt: { id: 'rcpt_retry_1' }, requestId: jobId }
   } }
-  const b = await callTool(host, ownerWhere(), 'fish_approve_request', { code: jobId })
+  const b = await callTool(host, ownerWhere(), 'fish_requests', { op: 'approve', code: jobId })
   assert.equal(b.ok, true)
   assert.equal(b.executed, false)
   assert.equal(b.status, 'blocked')
@@ -508,14 +525,14 @@ test('批准被开关挡住：executed:false + status/reason + 开闸提示；�
   assert.equal(afterBlocked.lastAttempt.status, 'blocked')
   assert.equal(afterBlocked.lastAttempt.code, 'WRITE_DISABLED')
   // 开闸后再批一次：网关放行并完成 → executed:true + 回执号
-  const again = await callTool(host, ownerWhere(), 'fish_approve_request', { code: jobId })
+  const again = await callTool(host, ownerWhere(), 'fish_requests', { op: 'approve', code: jobId })
   assert.equal(again.ok, true)
   assert.equal(again.executed, true)
   assert.equal(again.status, 'done')
   assert.match(again.message, /回执号：rcpt_retry_1/)
   assert.equal(calls, 2)
   // 这次没有再被挡（记录已在重批时清掉）：不能第三次重复批
-  const third = await callTool(host, ownerWhere(), 'fish_approve_request', { code: jobId })
+  const third = await callTool(host, ownerWhere(), 'fish_requests', { op: 'approve', code: jobId })
   assert.equal(third.ok, false)
   assert.match(third.message, /不能再审批/)
   assert.equal(calls, 2)
@@ -526,7 +543,7 @@ test('dispose：反注册句柄被调用、旧定义返回「模块已停用」�
   const before = JSON.stringify(runtime.store.snapshot())
   await runtime.dispose()
   assert.equal(host.toolUnregisters, 1)
-  const stale = await callTool(host, ownerWhere(), 'fish_share_summary', { text: 'DISPOSED-WRITE-MARKER' })
+  const stale = await callTool(host, ownerWhere(), 'fish_summary', { op: 'append', text: 'DISPOSED-WRITE-MARKER' })
   assert.equal(stale.ok, false)
   assert.equal(stale.message, '模块已停用')
   assert.equal(JSON.stringify(runtime.store.snapshot()), before)
@@ -537,16 +554,16 @@ test('dispose：反注册句柄被调用、旧定义返回「模块已停用」�
   // 与应用生命周期一致：启动时 reopens + 重新注册
   runtime.store.reopens()
   const again = await runtime.tools.register(host.ctx, runtime)
-  assert.equal(again.registered, 20)
+  assert.equal(again.registered, toolNames.length)
   assert.equal(host.toolUnregisters, 1)
-  const fresh = await callTool(host, ownerWhere(), 'fish_list_pending', {})
+  const fresh = await callTool(host, ownerWhere(), 'fish_requests', { op: 'list' })
   assert.equal(fresh.ok, true)
   await runtime.store.transact((db) => { db.diary.push({ id: 'reopen-ok' }) })
   assert.equal(runtime.store.snapshot().diary.some((x) => x.id === 'reopen-ok'), true)
   // 第二次 dispose 再调一次旧句柄并再次停用
   await runtime.dispose()
   assert.equal(host.toolUnregisters, 2)
-  assert.equal((await callTool(host, ownerWhere(), 'fish_list_pending', {})).message, '模块已停用')
+  assert.equal((await callTool(host, ownerWhere(), 'fish_requests', { op: 'list' })).message, '模块已停用')
 })
 
 test('N9/N10/N12：ctx.tool 失败不提交注册、可重试；ctx.on 返回的 off 与 Promise 句柄都进 dispose', async () => {
@@ -565,9 +582,9 @@ test('N9/N10/N12：ctx.tool 失败不提交注册、可重试；ctx.on 返回的
   }
   await assert.rejects(() => runtime.tools.register(host.ctx, runtime), /宿主工具注册失败/)
   const retried = await runtime.tools.register(host.ctx, runtime)
-  assert.equal(retried.registered, 20)
+  assert.equal(retried.registered, toolNames.length)
   assert.equal(retried.already, undefined)
-  assert.equal((await callTool(host, ownerWhere(), 'fish_list_pending', {})).ok, true)
+  assert.equal((await callTool(host, ownerWhere(), 'fish_requests', { op: 'list' })).ok, true)
 
   // N10：ctx.on('dispose') 的返回值（off）也要在 dispose 时调用。
   let offCalled = 0
@@ -596,10 +613,10 @@ test('N11：stop→start 后旧 factory 闭包永久失效，最新 factory 正�
   await runtime.dispose()
   runtime.store.reopens()
   await runtime.tools.register(host.ctx, runtime)
-  const stale = await staleDefs.find((d) => d.name === 'fish_list_pending').execute({})
+  const stale = await staleDefs.find((d) => d.name === 'fish_requests').execute({ op: 'list' })
   assert.equal(stale.ok, false)
   assert.equal(stale.message, '模块已停用')
-  const fresh = await callTool(host, ownerWhere(), 'fish_list_pending', {})
+  const fresh = await callTool(host, ownerWhere(), 'fish_requests', { op: 'list' })
   assert.equal(fresh.ok, true)
 })
 
@@ -608,7 +625,7 @@ test('N13：没有 runtime 时 register 抛 NOT_CONFIGURED，不再被空的 rt(
   const tools = createTools({ runtime })
   const host = makeHost()
   const first = await tools.register(host.ctx)
-  assert.equal(first.registered, 20)
+  assert.equal(first.registered, toolNames.length)
   tools.dispose()
   await assert.rejects(() => tools.register(host.ctx), (e) => e.code === 'NOT_CONFIGURED')
 })
@@ -622,11 +639,11 @@ test('N3 工具回显脱敏：list_pending / check_progress 不显示 URL 敏感
     text: '评论 13800138000 token=abc123 正常文字',
   })
   assert.equal(req.ok, true)
-  const lp = await callTool(host, ownerWhere(), 'fish_list_pending', {})
+  const lp = await callTool(host, ownerWhere(), 'fish_requests', { op: 'list' })
   assert.equal(lp.message.includes('abc123'), false)
   assert.equal(lp.message.includes('13800138000'), false)
   const jobId = /job_[a-f0-9]{32}/.exec(lp.message)[0]
-  const cp = await callTool(host, ownerWhere(), 'fish_check_progress', { code: jobId })
+  const cp = await callTool(host, ownerWhere(), 'fish_requests', { op: 'progress', code: jobId })
   assert.equal(cp.message.includes('abc123'), false)
   assert.equal(cp.message.includes('13800138000'), false)
   assert.ok(cp.message.includes('正常文字'))
@@ -635,19 +652,19 @@ test('N3 工具回显脱敏：list_pending / check_progress 不显示 URL 敏感
 test('list_pending 每页 5 条；空列表「暂无待审。」', async () => {
   const { runtime, host } = await makeRuntime()
   runtime.biliRead = fakeBiliReader()
-  let lp = await callTool(host, ownerWhere(), 'fish_list_pending', {})
+  let lp = await callTool(host, ownerWhere(), 'fish_requests', { op: 'list' })
   assert.deepEqual(lp, { ok: true, message: '暂无待审。' })
   for (let i = 0; i < 7; i++) {
     const r = await callTool(host, groupWhere({}, `2100${i}`, 2), 'fish_request_action', { action: 'like', url: `https://www.bilibili.com/video/BV1xx411c7m${'ABCDEFG'[i]}` })
     assert.equal(r.ok, true)
   }
-  lp = await callTool(host, ownerWhere(), 'fish_list_pending', {})
+  lp = await callTool(host, ownerWhere(), 'fish_requests', { op: 'list' })
   assert.match(lp.message, /共 7 条，第 1\/2 页/)
   assert.equal(lp.message.split('\n').filter((l) => l.startsWith('- job_')).length, 5)
-  lp = await callTool(host, ownerWhere(), 'fish_list_pending', { page: 2 })
+  lp = await callTool(host, ownerWhere(), 'fish_requests', { op: 'list', page: 2 })
   assert.match(lp.message, /第 2\/2 页/)
   assert.equal(lp.message.split('\n').filter((l) => l.startsWith('- job_')).length, 2)
-  const bad = await callTool(host, ownerWhere(), 'fish_list_pending', { page: 0 })
+  const bad = await callTool(host, ownerWhere(), 'fish_requests', { op: 'list', page: 0 })
   assert.equal(bad.ok, false)
 })
 
@@ -705,7 +722,7 @@ test('L1 申请与待审文案：请主人在私聊里说批准或拒绝，不�
   assert.match(r.message, /请主人在私聊里跟我说批准或拒绝就行/)
   assert.doesNotMatch(r.message, /回复编号/)
   assert.doesNotMatch(r.message, /分钟内批准或拒绝/)
-  const lp = await callTool(host, ownerWhere(), 'fish_list_pending', {})
+  const lp = await callTool(host, ownerWhere(), 'fish_requests', { op: 'list' })
   assert.equal(lp.ok, true)
   assert.match(lp.message, /主人在私聊里跟我说批准或拒绝就行/)
   assert.doesNotMatch(lp.message, /回复编号/)
@@ -819,37 +836,42 @@ test('read_diary：群内只看 publicOnly===true 且非作废；主人看全部
   assert.deepEqual(await callTool(host, groupWhere(), 'fish_read_diary', {}), { ok: true, message: '还没有可以公开分享的见闻。' })
 })
 
-test('read_summary / share_summary：主人专属、追加、总长≤2000、空摘要默认文案', async () => {
+test('fish_summary read/append：主人专属、追加、总长≤2000、空摘要默认文案', async () => {
   const { runtime, host, config } = await makeRuntime()
-  assert.deepEqual(await callTool(host, ownerWhere(), 'fish_read_summary', {}), { ok: true, message: '暂无摘要。' })
-  let r = await callTool(host, ownerWhere(), 'fish_share_summary', { text: '主人喜欢猫。' })
+  assert.deepEqual(await callTool(host, ownerWhere(), 'fish_summary', { op: 'read' }), { ok: true, message: '暂无摘要。' })
+  let r = await callTool(host, ownerWhere(), 'fish_summary', { op: 'append', text: '主人喜欢猫。' })
   assert.deepEqual(r, { ok: true, message: '已加入绑定主人的跨平台共享摘要。' })
-  r = await callTool(host, ownerWhere(), 'fish_share_summary', { text: '最近在学做饭。' })
+  r = await callTool(host, ownerWhere(), 'fish_summary', { op: 'append', text: '最近在学做饭。' })
   assert.equal(r.ok, true)
-  r = await callTool(host, ownerWhere(), 'fish_read_summary', {})
+  r = await callTool(host, ownerWhere(), 'fish_summary', { op: 'read' })
   assert.equal(r.ok, true)
   assert.match(r.message, /主人喜欢猫。/)
   assert.match(r.message, /最近在学做饭。/)
   assert.ok(String(await runtime.memory.getSharedSummary(config.owner)).includes('最近在学做饭。'))
   // 空 / 全空白 / 超长 / 非字符串
   for (const args of [{}, { text: '' }, { text: '   ' }, { text: 'x'.repeat(2001) }, { text: 123 }, { text: '好', extra: 1 }]) {
-    const rr = await callTool(host, ownerWhere(), 'fish_share_summary', args)
+    const rr = await callTool(host, ownerWhere(), 'fish_summary', { op: 'append', ...args })
     assert.equal(rr.ok, false, JSON.stringify(args))
+  }
+  // op 缺失/未知、read 带多余参数：拒绝
+  for (const args of [{}, { op: 'write', text: '好' }, { text: '好' }, { op: 'read', text: '好' }]) {
+    assert.equal((await callTool(host, ownerWhere(), 'fish_summary', args)).ok, false, JSON.stringify(args))
   }
   // 追加会超 2000 → 拒绝且保留原文
   const big = 'a'.repeat(1900)
-  const rr = await callTool(host, ownerWhere(), 'fish_share_summary', { text: big })
+  const rr = await callTool(host, ownerWhere(), 'fish_summary', { op: 'append', text: big })
   assert.equal(rr.ok, true)
-  const too = await callTool(host, ownerWhere(), 'fish_share_summary', { text: 'b'.repeat(200) })
+  const too = await callTool(host, ownerWhere(), 'fish_summary', { op: 'append', text: 'b'.repeat(200) })
   assert.equal(too.ok, false)
   assert.match(too.message, /2000/)
   // 群内不暴露主人专属的读/写摘要；即使拿到主人定义后切到群会话也会被拒
-  for (const name of ['fish_read_summary', 'fish_share_summary']) {
-    assert.equal(namesFor(host, groupWhere()).includes(name), false, name)
-    const x = await callToolAs(host, name, { text: '群友想写' }, () => ({ target: groupWhere().target, session: groupWhere().session }))
+  assert.equal(namesFor(host, groupWhere()).includes('fish_summary'), false)
+  for (const op of ['read', 'append']) {
+    const x = await callToolAs(host, 'fish_summary', { op, ...(op === 'append' ? { text: '群友想写' } : {}) }, () => ({ target: groupWhere().target, session: groupWhere().session }))
     assert.equal(x.ok, false)
     assert.equal(x.message, '该工具仅限绑定主人私聊。')
   }
+  assert.doesNotMatch(String(await runtime.memory.getSharedSummary(config.owner)), /群友想写/)
 })
 
 test('manage_account：list/select/login 走 accounts 服务；参数校验；群内拒绝', async () => {
@@ -890,7 +912,7 @@ test('browse_now：手动触发 browse.run（不受 autoBrowse 限制）、两�
       throw Object.assign(new Error('需要登录'), { code: 'PLATFORM_LOGIN' })
     },
   }
-  let r = await callTool(host, ownerWhere(), 'fish_browse_now', {})
+  let r = await callTool(host, ownerWhere(), 'fish_browse', { op: 'now' })
   assert.equal(r.ok, true)
   assert.equal(runs.length, 2)
   assert.equal(runs[0].site, 'bili')
@@ -905,16 +927,19 @@ test('browse_now：手动触发 browse.run（不受 autoBrowse 限制）、两�
   // 只跑指定站点
   runs.length = 0
   runtime.browse = { async run(input) { runs.push(input); return { viewed: 1 } } }
-  r = await callTool(host, ownerWhere(), 'fish_browse_now', { site: 'douyin' })
+  r = await callTool(host, ownerWhere(), 'fish_browse', { op: 'now', site: 'douyin' })
   assert.equal(runs.length, 1)
   assert.equal(runs[0].site, 'douyin')
   assert.match(r.message, /抖音：浏览了 1 个/)
   assert.doesNotMatch(r.message, /B 站/)
   // 参数错误
-  for (const args of [{ site: 'kuaishou' }, { site: 'all', extra: 1 }]) {
-    const rr = await callTool(host, ownerWhere(), 'fish_browse_now', args)
+  for (const args of [{ op: 'now', site: 'kuaishou' }, { op: 'now', site: 'all', extra: 1 }, { site: 'all' }, { op: 'run' }]) {
+    const rr = await callTool(host, ownerWhere(), 'fish_browse', args)
     assert.equal(rr.ok, false)
   }
+  assert.equal(namesFor(host, groupWhere()).includes('fish_browse'), false)
+  const g = await callToolAs(host, 'fish_browse', { op: 'now' }, () => ({ target: groupWhere().target, session: groupWhere().session }))
+  assert.equal(g.message, '该工具仅限绑定主人私聊。')
   void config
 })
 
@@ -923,7 +948,7 @@ test('accountUid（W1 实际键）优先、旧 bili 兼容回退：browse_now �
   runtime.biliRead = fakeBiliReader()
   const runs = []
   runtime.browse = { async run(input) { runs.push(input); return { viewed: 1 } } }
-  let r = await callTool(host, ownerWhere(), 'fish_browse_now', {})
+  let r = await callTool(host, ownerWhere(), 'fish_browse', { op: 'now' })
   assert.equal(r.ok, true)
   assert.equal(runs[0].accountId, '77777', 'B 站优先用 accountUid')
   assert.equal(runs[1].accountId, '67890')
@@ -931,7 +956,7 @@ test('accountUid（W1 实际键）优先、旧 bili 兼容回退：browse_now �
   const legacy = await makeRuntime({ accountUid: '', bili: '12345' })
   const runs2 = []
   legacy.runtime.browse = { async run(input) { runs2.push(input); return { viewed: 1 } } }
-  r = await callTool(legacy.host, ownerWhere(), 'fish_browse_now', { site: 'bili' })
+  r = await callTool(legacy.host, ownerWhere(), 'fish_browse', { op: 'now', site: 'bili' })
   assert.equal(r.ok, true)
   assert.equal(runs2[0].accountId, '12345', '旧 bili 键仍兼容')
   // request_action：accountRef.accountId 与幂等键都取 accountUid（旧键回退）
@@ -981,7 +1006,7 @@ test('register 接线：router.setTransport 直连宿主私聊（仅提醒用途
   assert.equal(h3.host.intervals.length, 0)
   // 重注册后可再挂载
   const r2 = await h3.runtime.tools.register(h3.host.ctx, h3.runtime)
-  assert.equal(r2.registered, 20)
+  assert.equal(r2.registered, toolNames.length)
   void runtime; void host
 })
 
@@ -1013,60 +1038,17 @@ test('register 接线：job.done → social.record（仅成功且有回执）；
   assert.ok(!host.logs.some(([, msg]) => /token=abc/.test(msg)), '日志不带原始错误细节')
 })
 
-test('迁移工具：仅主人可见；状态/预演；迁移与回滚必须 confirm:true，迁移前先备份', async () => {
+test('迁移不再给 AI：主人/群都看不到 fish_migrate_*，旧名调用拿不到定义（面板「迁移」照旧）', async () => {
   const { runtime, host } = await makeRuntime()
-  const calls = []
-  const report = {
-    exists: true, surfDir: 'E:/old/surf',
-    journal: { accounts: 2, history: 5, pending: 1, deliveries: 1 },
-    frames: 3, profiles: [{ site: '抖音' }], settings: { keys: ['robot'] },
+  let touched = 0
+  runtime.migrate = new Proxy({}, { get() { touched += 1; return async () => ({}) } })
+  for (const where of [ownerWhere(), groupWhere()]) {
+    assert.equal(namesFor(host, where).some((n) => n.startsWith('fish_migrate')), false)
+    for (const name of ['fish_migrate_status', 'fish_migrate_dryrun', 'fish_migrate_apply', 'fish_migrate_rollback']) {
+      assert.equal((await callTool(host, where, name, { confirm: true })).hidden, true, name)
+    }
   }
-  runtime.migrate = {
-    status: () => ({ checked: true, found: true, applied: false, surfDir: 'E:/old/surf', report }),
-    dryRun: async (opts) => { calls.push(['dryRun', opts]); return report },
-    apply: async (opts) => {
-      calls.push(['apply', opts])
-      return { applied: true, backup: 'backup-1', report: { counts: { accounts: 2, historyFound: 5, historyImported: 4, framesFound: 3, framesCopied: 3, profilesFound: 1, profilesCopied: 1 } } }
-    },
-    rollback: async (target) => { calls.push(['rollback', target]); return { restored: true, target: 'surf', backup: 'backup-1' } },
-  }
-  assert.ok(namesFor(host, ownerWhere()).includes('fish_migrate_apply'))
-  assert.equal(namesFor(host, groupWhere()).includes('fish_migrate_apply'), false)
-  assert.equal((await callTool(host, groupWhere(), 'fish_migrate_status', {})).hidden, true)
-
-  const st = await callTool(host, ownerWhere(), 'fish_migrate_status', {})
-  assert.equal(st.ok, true)
-  assert.match(st.message, /旧数据目录/)
-  assert.match(st.message, /账号日记：2 个账号，历史 5 条/)
-  assert.match(st.message, /浏览器资料：1 个（抖音）/)
-
-  const dry = await callTool(host, ownerWhere(), 'fish_migrate_dryrun', {})
-  assert.equal(dry.ok, true)
-  assert.match(dry.message, /预演完成/)
-  assert.deepEqual(calls[0], ['dryRun', { trigger: 'manual' }])
-
-  const noConfirm = await callTool(host, ownerWhere(), 'fish_migrate_apply', {})
-  assert.equal(noConfirm.ok, true)
-  assert.match(noConfirm.message, /先.*备份/)
-  assert.equal(calls.filter((c) => c[0] === 'apply').length, 0)
-
-  const applied = await callTool(host, ownerWhere(), 'fish_migrate_apply', { confirm: true })
-  assert.equal(applied.ok, true)
-  assert.match(applied.message, /备份：backup-1/)
-  assert.match(applied.message, /账号日记 2 个/)
-  assert.deepEqual(calls.find((c) => c[0] === 'apply'), ['apply', { confirm: true }])
-
-  const noRollback = await callTool(host, ownerWhere(), 'fish_migrate_rollback', {})
-  assert.equal(noRollback.ok, true)
-  assert.match(noRollback.message, /备份/)
-  assert.equal(calls.filter((c) => c[0] === 'rollback').length, 0)
-
-  const badTarget = await callTool(host, ownerWhere(), 'fish_migrate_rollback', { target: 'all', confirm: true })
-  assert.equal(badTarget.ok, false)
-  const rolled = await callTool(host, ownerWhere(), 'fish_migrate_rollback', { target: 'surf', confirm: true })
-  assert.equal(rolled.ok, true)
-  assert.match(rolled.message, /已回滚旧版冲浪数据/)
-  assert.deepEqual(calls.find((c) => c[0] === 'rollback'), ['rollback', 'surf'])
+  assert.equal(touched, 0)
 })
 
 test('B7 展示正文别名：replyComment 工单在待审列表与进度里也显示打码正文', async () => {
@@ -1079,12 +1061,12 @@ test('B7 展示正文别名：replyComment 工单在待审列表与进度里也�
     payload: { message: '楼中楼回复带手机号 13800138000', rootRpid: '456' },
     idempotencyKey: 'b7-display-1',
   })
-  const lp = await callTool(host, ownerWhere(), 'fish_list_pending', {})
+  const lp = await callTool(host, ownerWhere(), 'fish_requests', { op: 'list' })
   assert.equal(lp.ok, true)
   assert.match(lp.message, /回复评论/)
   assert.match(lp.message, /楼中楼回复/)
   assert.equal(lp.message.includes('13800138000'), false, '列表里只能是打码正文')
-  const cp = await callTool(host, ownerWhere(), 'fish_check_progress', { code: created.id })
+  const cp = await callTool(host, ownerWhere(), 'fish_requests', { op: 'progress', code: created.id })
   assert.equal(cp.ok, true)
   assert.match(cp.message, /内容：/)
   assert.match(cp.message, /楼中楼回复/)
@@ -1109,7 +1091,7 @@ test('F7/F11 审批预览：text 空串回落 message；element 是卡片对象�
     payload: { element: { type: 'card', data: { title: '卡片标题', text: '卡片正文 13800138000' } } },
     idempotencyKey: 'f11-card-1',
   })
-  const lp = await callTool(host, ownerWhere(), 'fish_list_pending', {})
+  const lp = await callTool(host, ownerWhere(), 'fish_requests', { op: 'list' })
   assert.equal(lp.ok, true)
   assert.match(lp.message, /别名正文/, 'F7：text 空串时预览回落到 message')
   assert.match(lp.message, /［卡片］/, 'F11：element 对象给安全摘要')
@@ -1133,7 +1115,7 @@ test('N2 投币预览与建单用归一冻结枚数：payload 仅 count:2 → �
   const snap = runtime.store.snapshot().jobs[created.id]
   assert.equal(snap.payload.coins, 2, '仅 count:2 在创建时归一并冻结 coins=2')
   assert.equal(snap.payload.count, 2)
-  let cp = await callTool(host, ownerWhere(), 'fish_check_progress', { code: created.id })
+  let cp = await callTool(host, ownerWhere(), 'fish_requests', { op: 'progress', code: created.id })
   assert.equal(cp.ok, true)
   assert.match(cp.message, /投币数：2/, cp.message)
   assert.equal(cp.message.includes('投币数：1'), false)
@@ -1149,7 +1131,7 @@ test('N2 投币预览与建单用归一冻结枚数：payload 仅 count:2 → �
   })
   const snap2 = runtime.store.snapshot().jobs[created2.id]
   assert.equal(snap2.payload.coins, 1)
-  cp = await callTool(host, ownerWhere(), 'fish_check_progress', { code: created2.id })
+  cp = await callTool(host, ownerWhere(), 'fish_requests', { op: 'progress', code: created2.id })
   assert.match(cp.message, /投币数：1/, cp.message)
 
   // 工具入口 request_action coin：{coins: config.coins} 冻结进单（不再把 0 强行写成 1）。
@@ -1257,7 +1239,7 @@ test('view_video：detail/question 传给 understand（带 comments:true）；�
   assert.match(r.message, /视频理解服务还没就绪/)
 })
 
-test('search_comments：抖音按关键词搜一级评论和楼中楼，大小写不敏感，读评论参数正确，仅主人可用', async () => {
+test('view_video 带 keyword（原 search_comments）：抖音按关键词搜一级评论和楼中楼，大小写不敏感，读评论参数正确，仅主人可用', async () => {
   const { runtime, host } = await makeRuntime()
   const got = []
   runtime.douyinRead = fakeDouyinReader({
@@ -1272,7 +1254,7 @@ test('search_comments：抖音按关键词搜一级评论和楼中楼，大小�
       }
     },
   })
-  const r = await callTool(host, ownerWhere(), 'fish_search_comments', { url: DY_SHARE, keyword: 'CAT' })
+  const r = await callTool(host, ownerWhere(), 'fish_view_video', { url: DY_SHARE, keyword: 'CAT' })
   assert.equal(r.ok, true, r.message)
   assert.match(r.message, /找到 2 条提到「CAT」/)
   assert.match(r.message, /翻了 3 条评论/)
@@ -1283,17 +1265,24 @@ test('search_comments：抖音按关键词搜一级评论和楼中楼，大小�
   assert.equal(got[0].opts.pages, 3)
   assert.equal(got[0].opts.limit, 50)
   assert.ok(got[0].opts.signal instanceof AbortSignal)
-  // 群里看不到、调不了
-  assert.ok(!namesFor(host, groupWhere()).includes('fish_search_comments'))
-  const g = await callTool(host, groupWhere(), 'fish_search_comments', { url: DY_SHARE, keyword: 'cat' })
-  assert.equal(g.ok, false)
+  // 群里 fish_view_video 的定义不含 keyword/limit；手写 keyword（含空串）也按主人专属拒绝，不读评论
+  const gDef = defsFor(host, groupWhere()).find((d) => d.name === 'fish_view_video')
+  assert.equal('keyword' in gDef.properties, false)
+  assert.equal('limit' in gDef.properties, false)
+  assert.ok('keyword' in defsFor(host, ownerWhere()).find((d) => d.name === 'fish_view_video').properties)
+  const before = got.length
+  for (const keyword of ['cat', '', null]) {
+    const g = await callTool(host, groupWhere(), 'fish_view_video', { url: DY_SHARE, keyword })
+    assert.deepEqual(g, { ok: false, message: '该工具仅限绑定主人私聊。' }, String(keyword))
+  }
+  assert.equal(got.length, before)
   // 没命中
-  const none = await callTool(host, ownerWhere(), 'fish_search_comments', { url: DY_SHARE, keyword: '兔子' })
+  const none = await callTool(host, ownerWhere(), 'fish_view_video', { url: DY_SHARE, keyword: '兔子' })
   assert.equal(none.ok, true)
   assert.match(none.message, /没找到「兔子」/)
   // 校验
-  for (const args of [{ url: DY_SHARE }, { url: DY_SHARE, keyword: 'x'.repeat(31) }, { url: DY_SHARE, keyword: 'a', limit: 0 }, { url: DY_SHARE, keyword: 'a', limit: 21 }, { url: 'https://example.com/1', keyword: 'a' }, { url: DY_SHARE, keyword: 'a', foo: 1 }]) {
-    const b = await callTool(host, ownerWhere(), 'fish_search_comments', args)
+  for (const args of [{ url: DY_SHARE, keyword: '' }, { url: DY_SHARE, keyword: 'x'.repeat(31) }, { url: DY_SHARE, keyword: 'a', limit: 0 }, { url: DY_SHARE, keyword: 'a', limit: 21 }, { url: 'https://example.com/1', keyword: 'a' }, { url: DY_SHARE, keyword: 'a', foo: 1 }, { url: DY_SHARE, keyword: 'a', detail: 'fast' }, { url: DY_SHARE, keyword: 'a', question: '?' }, { url: DY_SHARE, limit: 3 }]) {
+    const b = await callTool(host, ownerWhere(), 'fish_view_video', args)
     assert.equal(b.ok, false, JSON.stringify(args).slice(0, 80))
   }
 })
@@ -1321,7 +1310,7 @@ test('search_comments：B 站翻页 + 热评 + 楼中楼预览 + 补读楼（最
       throw new Error('楼读不到')
     },
   })
-  let r = await callTool(host, ownerWhere(), 'fish_search_comments', { url: 'https://www.bilibili.com/video/BV1xx411c7mD', keyword: '猫猫' })
+  let r = await callTool(host, ownerWhere(), 'fish_view_video', { url: 'https://www.bilibili.com/video/BV1xx411c7mD', keyword: '猫猫' })
   assert.equal(r.ok, true, r.message)
   assert.deepEqual(pages, [1, 2])
   assert.deepEqual(threads, ['2', '30', '31', '32', '33'], '只补读 5 楼；某楼失败不影响整体')
@@ -1330,7 +1319,7 @@ test('search_comments：B 站翻页 + 热评 + 楼中楼预览 + 补读楼（最
   assert.match(r.message, /\[楼中楼\] U22：楼里猫猫/)
   // limit=1：找到一条就不再翻页
   pages.length = 0
-  r = await callTool(host, ownerWhere(), 'fish_search_comments', { url: 'https://www.bilibili.com/video/BV1xx411c7mD', keyword: '猫猫', limit: 1 })
+  r = await callTool(host, ownerWhere(), 'fish_view_video', { url: 'https://www.bilibili.com/video/BV1xx411c7mD', keyword: '猫猫', limit: 1 })
   assert.match(r.message, /找到 1 条/)
   assert.deepEqual(pages, [1])
 })
@@ -1350,17 +1339,17 @@ test('search_comments：超时交付已找到的部分并注明；读取出错�
       return await new Promise((_, reject) => opts.signal.addEventListener('abort', () => { aborted = true; reject(new Error('aborted')) }))
     },
   })
-  let r = await callTool(host, ownerWhere(), 'fish_search_comments', { url: 'https://www.bilibili.com/video/BV1xx411c7mD', keyword: '猫猫' })
+  let r = await callTool(host, ownerWhere(), 'fish_view_video', { url: 'https://www.bilibili.com/video/BV1xx411c7mD', keyword: '猫猫' })
   assert.equal(r.ok, true, r.message)
   assert.match(r.message, /找到 1 条/)
   assert.match(r.message, /到时间了/)
-  r = await callTool(host, ownerWhere(), 'fish_search_comments', { url: DY_SHARE, keyword: '猫猫' })
+  r = await callTool(host, ownerWhere(), 'fish_view_video', { url: DY_SHARE, keyword: '猫猫' })
   assert.equal(r.ok, true, r.message)
   assert.match(r.message, /没找到「猫猫」.*到时间了/)
   assert.equal(aborted, true, '超时会中止抖音读取')
   const verify = Object.assign(new Error('captcha token=abc'), { code: 'PLATFORM_VERIFY' })
   runtime.douyinRead = fakeDouyinReader({ async comments() { throw verify } })
-  r = await callTool(host, ownerWhere(), 'fish_search_comments', { url: DY_SHARE, keyword: '猫猫' })
+  r = await callTool(host, ownerWhere(), 'fish_view_video', { url: DY_SHARE, keyword: '猫猫' })
   assert.equal(r.ok, false)
   assert.doesNotMatch(r.message, /token=abc/)
 })

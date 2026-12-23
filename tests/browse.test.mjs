@@ -587,7 +587,7 @@ test('run：未知站点/缺依赖给出 reason 不抛异常；proactive:false �
   assert.deepEqual(await w.browse.run({ site: 'xhs', manual: true }), { viewed: 0, skipped: 0, drafts: 0, reason: 'UNSUPPORTED_SITE' })
   const res = await w.browse.run({ site: 'bili', manual: true, trigger: 'manual', proactive: false, robotKey: 'rk1', accountId: 'acc1' })
   assert.equal(res.viewed, 1)
-  // tools 的 fish_browse_now 传 robotKey 为短哈希，同样可落日记
+  // tools 的 fish_browse op=now 传 robotKey 为短哈希，同样可落日记
   const w2 = setupBrowse({ biliRead, config: { perRun: 1, autoBrowse: false } })
   const res2 = await w2.browse.run({ site: 'bili', manual: true, trigger: 'manual', proactive: false, robotKey: 'abc123def456', accountId: '' })
   assert.equal(res2.viewed, 1)

@@ -3,6 +3,18 @@
 格式：日期（Asia/Shanghai）· 版本 · 批次。本文件同时承担 CC BY-NC-SA 4.0
 下的「修改说明」；每次发布前由对应工作包更新，未实际发生的修改不得写入。
 
+## 2026-12-23 21:00 · AI 工具合并（20 → 8）
+
+- 同类工具合成一个，用 `op` / `site` / `keyword` 区分；原来的参数校验、错误文案、额度和权限门都不变：
+  - `fish_requests`：`op=progress` 查进度（群友也能用，只能查自己的）；`op=list` 看待审、`op=approve` 批准、`op=reject` 拒绝（仅主人私聊）。代替 `fish_check_progress`、`fish_list_pending`、`fish_approve_request`、`fish_reject_request`。
+  - `fish_summary`：`op=read` / `op=append`（仅主人私聊）。代替 `fish_read_summary`、`fish_share_summary`。
+  - `fish_browse`：`op=now` 立刻刷一轮、`op=preview` 只读试看推荐（仅主人私聊）。代替 `fish_browse_now`、`fish_preview_video`。
+  - `fish_search_video` 的 `site` 参数代替 `fish_search_bili`、`fish_search_douyin`（以前这两个只有主人能用；现在主人用 `site` 指定，群友按原来的搜索等级和额度用）。
+  - `fish_view_video` 带 `keyword`（可加 `limit`）就是在评论区找评论，代替 `fish_search_comments`；带 keyword 的用法只给主人私聊，群里看到的定义里没有这两个参数。
+- 群友在群里手写主人专属的 op（list/approve/reject）或 keyword，一律回「该工具仅限绑定主人私聊。」，不碰任何服务；审计 `tool.call` 多记一个 `op` 字段。
+- 旧数据迁移不再给 AI（去掉 `fish_migrate_status/dryrun/apply/rollback`）：迁移是一次性的，面板「迁移」页照旧能清点、预演、迁移、回滚。
+- 保留不动：`fish_read_diary`、`fish_request_action`、`fish_manage_account`。
+
 ## 2026-12-23 18:00 · 抖音能力补全（分享文案、看视频档位、热评、搜评论）
 
 - 看视频、申请动作、搜评论的 `url` 参数可以直接放整段分享文案（抖音「复制打开抖音」口令、B 站「【标题】链接」、只有 BV 号的话），工具自己挑出第一条 B 站或抖音链接，链接尾巴上的中文标点会去掉；整段最长 2000 字。工具说明里写明：用户引用分享消息时，把引用里的文案整段传进来（引用内容工具看不到）。
