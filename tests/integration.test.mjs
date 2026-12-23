@@ -233,7 +233,7 @@ test('新增执行器 share（QQ）：确认单已确认 → 网关 → 宿主�
   assert.equal(host.sent.length, 1)
 })
 
-test('分享卡片：QQ 上 B 站视频发小程序卡片、抖音视频发封面加文字；B 站私信先发封面图再发文字；抖音私信先走分享面板，点之前失败才改发文字', async () => {
+test('分享卡片：QQ 上 B 站视频发小程序卡片、抖音视频发封面加文字；B 站私信只发标题加链接；抖音私信先走分享面板，点之前失败才改发文字', async () => {
   const sent = []
   let arkFails = false
   const bot = {
@@ -291,19 +291,14 @@ test('分享卡片：QQ 上 B 站视频发小程序卡片、抖音视频发封�
   assert.equal(r3.status, 'done', JSON.stringify(r3))
   assert.deepEqual(sent.map((s) => s[0]), ['private', 'private'])
 
-  // 4) B 站私信：先封面图（msg_type 2），再文字（msg_type 1），回执认文字那条
+  // 4) B 站私信：不发封面图，只发一条「《标题》+ 链接」文字（msg_type 1）
   const calls = []
   runtime.accounts.biliRequest = async (path, query, opts) => { calls.push(opts.form); return { code: 0, data: { msg_key: `mk_${calls.length}` } } }
   const r4 = await share({ platform: 'bili', kind: 'dm', chatId: '90001' }, biliVideo, 'card-bili-dm')
   assert.equal(r4.status, 'done', JSON.stringify(r4))
-  assert.deepEqual(calls.map((f) => Number(f['msg[msg_type]'])), [2, 1])
-  assert.equal(JSON.parse(calls[0]['msg[content]']).url, 'https://i1.hdslb.com/bfs/archive/abc.jpg')
-  assert.equal(JSON.parse(calls[1]['msg[content]']).content, biliVideo.text)
-  assert.equal(r4.receipt.id, 'mk_2')
-  // 不是 B 站图床的封面（私信发不了外站图）就只发文字
-  calls.length = 0
-  await share({ platform: 'bili', kind: 'dm', chatId: '90001' }, { ...biliVideo, cover: 'https://example.com/a.jpg' }, 'card-bili-dm-ext')
   assert.deepEqual(calls.map((f) => Number(f['msg[msg_type]'])), [1])
+  assert.deepEqual(JSON.parse(calls[0]['msg[content]']), { content: '《小猫打哈欠》\n' + BILI_URL })
+  assert.equal(r4.receipt.id, 'mk_1')
 
   // 5) 抖音私信：抖音视频先走分享面板；面板没打开（确定没发）才改发文字；点了但不确定就不补发
   const SEC = 'MS4wLjABAAAAownerSecUid'
@@ -327,6 +322,97 @@ test('分享卡片：QQ 上 B 站视频发小程序卡片、抖音视频发封�
   used.length = 0
   await share(dy, biliVideo, 'card-dy-bili')
   assert.deepEqual(used, [['dm']])
+})
+
+test('分享观后感：三个渠道卡片发出后补一条评语；评语失败不影响结果；主消息没回执不补；占位理由不发', async () => {
+  const sent = []
+  let failText = false
+  const bot = {
+    id: 'bot1', platform: 'qq',
+    async internal(action, params) { sent.push(['internal', action]); return { appid: 'ark-1' } },
+    async sendPrivateMessage(id, content) {
+      sent.push(['private', content])
+      if (failText && typeof content === 'string') throw Object.assign(new Error('拒'), { code: 'AURABOT_DELIVERY', outcome: 'rejected' })
+      return { id: `qq-${sent.length}` }
+    },
+  }
+  const { runtime, clock } = await makeAppRuntime({ write: true, autoShare: true, accountUid: '12345' }, { bots: [bot] })
+  const share = async (target, payload, key) => {
+    await runtime.store.transact((db) => {
+      if (!db.shares || typeof db.shares !== 'object') db.shares = { items: {}, destinations: [], daily: {} }
+      if (!db.shares.items) db.shares.items = {}
+      db.shares.items[key] = { id: key, state: 'approved', confirmed: true, ownerId: '10001', targets: [target] }
+      return true
+    })
+    return await runtime.gateway.execute({
+      action: 'share', approvalId: key, target, payload: { shareId: key, ...payload },
+      actor: { owner: true, role: 'owner', userId: '10001', platform: 'qq' }, idempotencyKey: key,
+    })
+  }
+  const NOTE = '这只猫打哈欠的样子太像你周一早上了'
+  const biliVideo = { site: 'bili', videoId: 'BV1xx411c7mD', url: BILI_URL, title: '小猫打哈欠', author: '铲屎官', cover: 'https://i1.hdslb.com/bfs/archive/abc.jpg', text: '《小猫打哈欠》\n' + BILI_URL, reason: NOTE }
+
+  // QQ：小程序卡片之后补一条纯文字评语
+  const qq = { platform: 'qq', kind: 'private', botId: 'bot1', chatId: '10001' }
+  const r1 = await share(qq, biliVideo, 'note-qq')
+  assert.equal(r1.status, 'done', JSON.stringify(r1))
+  assert.deepEqual(sent.map((s) => s[0]), ['internal', 'private', 'private'])
+  assert.equal(sent[2][1], NOTE)
+  // 评语发不出去，卡片照样算成功
+  sent.length = 0
+  failText = true
+  const r1b = await share(qq, biliVideo, 'note-qq-fail')
+  assert.equal(r1b.status, 'done', JSON.stringify(r1b))
+  assert.equal(sent.length, 3)
+  // 没写评语（browse 的占位理由）就不补
+  sent.length = 0
+  failText = false
+  await share(qq, { ...biliVideo, reason: '浏览时觉得不错：小猫打哈欠' }, 'note-qq-none')
+  assert.deepEqual(sent.map((s) => s[0]), ['internal', 'private'])
+
+  // B 站私信：链接一条 + 评语一条，回执认链接那条；评语失败不改结果
+  const calls = []
+  let noteCode = 0
+  runtime.accounts.biliRequest = async (path, query, opts) => {
+    calls.push(opts.form)
+    return calls.length === 2 && noteCode ? { code: noteCode, message: '拒' } : { code: 0, data: { msg_key: `mk_${calls.length}` } }
+  }
+  const bili = { platform: 'bili', kind: 'dm', chatId: '90001' }
+  const r2 = await share(bili, biliVideo, 'note-bili')
+  assert.equal(r2.status, 'done', JSON.stringify(r2))
+  assert.deepEqual(calls.map((f) => JSON.parse(f['msg[content]']).content), ['《小猫打哈欠》\n' + BILI_URL, NOTE])
+  assert.equal(r2.receipt.id, 'mk_1')
+  calls.length = 0
+  noteCode = -400
+  const r2b = await share(bili, biliVideo, 'note-bili-fail')
+  assert.equal(r2b.status, 'done', JSON.stringify(r2b))
+  assert.equal(r2b.receipt.id, 'mk_1')
+  // 链接那条没回执（不确定）就不补评语
+  calls.length = 0
+  runtime.accounts.biliRequest = async (path, query, opts) => { calls.push(opts.form); return { code: 0, data: {} } }
+  assert.equal((await share(bili, biliVideo, 'note-bili-unknown')).status, 'unknown')
+  assert.equal(calls.length, 1)
+
+  // 抖音私信：分享面板卡片成功后用 sendDm 补评语（换了幂等键）；卡片不确定不补
+  const SEC = 'MS4wLjABAAAAownerSecUid'
+  const dy = { platform: 'douyin', kind: 'dm', chatId: SEC }
+  const dyVideo = { site: 'douyin', videoId: '7300000000000000001', url: DOUYIN_URL, title: '深夜食堂', text: '《深夜食堂》\n' + DOUYIN_URL, reason: NOTE }
+  const used = []
+  let shareResult = { ok: true, receipt: { id: 'share:1', at: clock.now() } }
+  let dmResult = { ok: true, receipt: { id: 'dy-1', at: clock.now() } }
+  runtime.douyinWrite.shareVideo = async (intent) => { used.push(['card', intent.idempotencyKey]); return shareResult }
+  runtime.douyinWrite.sendDm = async (intent) => { used.push(['dm', intent.payload.text, intent.idempotencyKey]); return dmResult }
+  assert.equal((await share(dy, dyVideo, 'note-dy')).status, 'done')
+  assert.equal(used.length, 2)
+  assert.equal(used[1][1], NOTE)
+  assert.notEqual(used[1][2], used[0][1], '评语要用自己的幂等键')
+  used.length = 0
+  dmResult = { ok: false, definitelyNotSent: true, code: 'PLATFORM_REFUSED', message: '拒' }
+  assert.equal((await share(dy, dyVideo, 'note-dy-fail')).status, 'done', '评语失败不影响卡片')
+  used.length = 0
+  shareResult = { ok: false, uncertain: true, definitelyNotSent: false, code: 'UNKNOWN_SENT', message: '不确定' }
+  assert.equal((await share(dy, dyVideo, 'note-dy-unknown')).status, 'unknown')
+  assert.deepEqual(used.map((u) => u[0]), ['card'])
 })
 
 test('新增执行器 dmReply / dmSendVideo：经真实 router → gateway → B 站 send_msg；成功只认 msg_key，未知/拒绝不重试', async () => {
