@@ -64,10 +64,10 @@ function fakeDouyinReader(over = {}) {
 }
 
 // ───────────── 可见性 ─────────────
-test('注册：工具名 19 个、ctx.tool 工厂一次、命令零注册、心跳 60s，重复注册幂等', async () => {
+test('注册：工具名 20 个、ctx.tool 工厂一次、命令零注册、心跳 60s，重复注册幂等', async () => {
   const { runtime, host, registered } = await makeRuntime()
-  assert.equal(registered.registered, 19)
-  assert.equal(registered.names.length, 19)
+  assert.equal(registered.registered, 20)
+  assert.equal(registered.names.length, 20)
   assert.equal(host.factories.length, 1)
   assert.deepEqual(host.factories[0].names, OWNER_TOOLS)
   assert.equal(host.commandCalls, 0)
@@ -80,16 +80,16 @@ test('注册：工具名 19 个、ctx.tool 工厂一次、命令零注册、心�
   assert.equal(again.registered, 0)
   assert.equal(again.already, true)
   assert.equal(host.toolCalls, 1)
-  assert.ok(Array.isArray(toolNames) && toolNames.length === 19)
+  assert.ok(Array.isArray(toolNames) && toolNames.length === 20)
   for (const name of ['fish_view_video', 'fish_search_video', 'fish_preview_video', 'fish_list_pending', 'fish_approve_request', 'fish_reject_request', 'fish_manage_account', 'fish_browse_now', 'fish_search_bili', 'fish_search_douyin']) {
     assert.ok(toolNames.includes(name), name)
   }
 })
 
-test('可见性：主人私聊 19 个；授权群只 5 个公共工具；陌生人/未授权群/错 bot/错 selfId/错平台/authority<1 为 []', async () => {
+test('可见性：主人私聊 20 个；授权群只 5 个公共工具；陌生人/未授权群/错 bot/错 selfId/错平台/authority<1 为 []', async () => {
   const { host } = await makeRuntime()
   const ownerNames = namesFor(host, ownerWhere())
-  assert.equal(ownerNames.length, 19)
+  assert.equal(ownerNames.length, 20)
   assert.deepEqual([...ownerNames].sort(), [...OWNER_TOOLS].sort())
 
   const g = namesFor(host, groupWhere())
@@ -537,7 +537,7 @@ test('dispose：反注册句柄被调用、旧定义返回「模块已停用」�
   // 与应用生命周期一致：启动时 reopens + 重新注册
   runtime.store.reopens()
   const again = await runtime.tools.register(host.ctx, runtime)
-  assert.equal(again.registered, 19)
+  assert.equal(again.registered, 20)
   assert.equal(host.toolUnregisters, 1)
   const fresh = await callTool(host, ownerWhere(), 'fish_list_pending', {})
   assert.equal(fresh.ok, true)
@@ -565,7 +565,7 @@ test('N9/N10/N12：ctx.tool 失败不提交注册、可重试；ctx.on 返回的
   }
   await assert.rejects(() => runtime.tools.register(host.ctx, runtime), /宿主工具注册失败/)
   const retried = await runtime.tools.register(host.ctx, runtime)
-  assert.equal(retried.registered, 19)
+  assert.equal(retried.registered, 20)
   assert.equal(retried.already, undefined)
   assert.equal((await callTool(host, ownerWhere(), 'fish_list_pending', {})).ok, true)
 
@@ -608,7 +608,7 @@ test('N13：没有 runtime 时 register 抛 NOT_CONFIGURED，不再被空的 rt(
   const tools = createTools({ runtime })
   const host = makeHost()
   const first = await tools.register(host.ctx)
-  assert.equal(first.registered, 19)
+  assert.equal(first.registered, 20)
   tools.dispose()
   await assert.rejects(() => tools.register(host.ctx), (e) => e.code === 'NOT_CONFIGURED')
 })
@@ -981,7 +981,7 @@ test('register 接线：router.setTransport 直连宿主私聊（仅提醒用途
   assert.equal(h3.host.intervals.length, 0)
   // 重注册后可再挂载
   const r2 = await h3.runtime.tools.register(h3.host.ctx, h3.runtime)
-  assert.equal(r2.registered, 19)
+  assert.equal(r2.registered, 20)
   void runtime; void host
 })
 
@@ -1161,4 +1161,206 @@ test('N2 投币预览与建单用归一冻结枚数：payload 仅 count:2 → �
   const snap3 = runtime.store.snapshot().jobs[m[0]]
   assert.equal(snap3.action, 'coin')
   assert.equal(snap3.payload.coins, 2)
+})
+
+// ───────────── 抖音能力补全（2026-12-23）─────────────
+const DY_SHARE = '7.43 复制打开抖音，看看【猫猫的作品】猫咪学会开门了 # 萌宠 https://v.douyin.com/iAbCdEf/ Xyz:/ a@B.Ok 01/02'
+
+test('view_video：整段分享文案里挑出抖音短链 / B 站链接 / 裸 BV 号；没有可用链接照旧拒绝', async () => {
+  const { runtime, host, clock } = await makeRuntime()
+  runtime.douyinRead = fakeDouyinReader()
+  runtime.biliRead = fakeBiliReader()
+  let r = await callTool(host, ownerWhere(), 'fish_view_video', { url: DY_SHARE })
+  assert.equal(r.ok, true, r.message)
+  assert.deepEqual(runtime.douyinRead.calls.at(-1), ['videoDetail', 'https://v.douyin.com/iAbCdEf/'])
+  clock.advance(5000)
+  r = await callTool(host, ownerWhere(), 'fish_view_video', { url: '【猫猫合集-哔哩哔哩】 https://b23.tv/AbCdEf1。' })
+  assert.equal(r.ok, true, r.message)
+  assert.deepEqual(runtime.biliRead.calls.find((c) => c[0] === 'resolveInput'), ['resolveInput', 'https://b23.tv/AbCdEf1'])
+  clock.advance(5000)
+  r = await callTool(host, ownerWhere(), 'fish_view_video', { url: '看看这个 BV1xx411c7mD 好好笑' })
+  assert.equal(r.ok, true, r.message)
+  assert.equal(runtime.biliRead.calls.filter((c) => c[0] === 'resolveInput').at(-1)[1], 'https://www.bilibili.com/video/BV1xx411c7mD')
+  // 文案里先出现站外链接也跳过，挑抖音
+  clock.advance(5000)
+  r = await callTool(host, ownerWhere(), 'fish_view_video', { url: '广告 https://example.com/x 正片 https://www.douyin.com/video/7123456789012345678' })
+  assert.equal(r.ok, true, r.message)
+  assert.equal(runtime.douyinRead.calls.at(-1)[1], 'https://www.douyin.com/video/7123456789012345678')
+  for (const bad of ['今天天气不错', '看 https://example.com/v/1 这个', 'x'.repeat(2001)]) {
+    const b = await callTool(host, ownerWhere(), 'fish_view_video', { url: bad })
+    assert.equal(b.ok, false, bad.slice(0, 20))
+  }
+  const defs = defsFor(host, ownerWhere())
+  const view = defs.find((d) => d.name === 'fish_view_video')
+  assert.match(view.description, /引用/)
+  assert.match(view.description, /分享文案/)
+  assert.deepEqual(view.properties.detail.enum, ['fast', 'normal', 'deep'])
+  assert.ok(view.properties.question)
+})
+
+test('view_video：detail/question 传给 understand（带 comments:true）；不传只给公开信息；理解失败降级；群里 deep 降常规', async () => {
+  const { runtime, host, clock } = await makeRuntime()
+  runtime.douyinRead = fakeDouyinReader()
+  const calls = []
+  runtime.understand = {
+    async understand(video, opts) {
+      calls.push({ video, opts })
+      return { summary: '猫用爪子扒开了门', points: ['先跳上门把', '再用力一拉'], sources: ['title', 'subtitles', 'comments'] }
+    },
+  }
+  let r = await callTool(host, ownerWhere(), 'fish_view_video', { url: DY_SHARE })
+  assert.equal(r.ok, true)
+  assert.equal(calls.length, 0, '没要档位/问题时不看内容')
+  assert.doesNotMatch(r.message, /看了/)
+  clock.advance(5000)
+  r = await callTool(host, ownerWhere(), 'fish_view_video', { url: DY_SHARE, detail: 'normal', question: '猫是怎么开门的？' })
+  assert.equal(r.ok, true, r.message)
+  assert.equal(calls.length, 1)
+  assert.deepEqual(calls[0].opts, { depth: 'normal', question: '猫是怎么开门的？', comments: true })
+  assert.equal(calls[0].video.site, 'douyin')
+  assert.equal(calls[0].video.title, '抖音视频')
+  assert.match(r.message, /抖音视频/)
+  assert.match(r.message, /看了（常规）：猫用爪子扒开了门/)
+  assert.match(r.message, /- 先跳上门把/)
+  assert.match(r.message, /依据：标题、字幕、评论/)
+  // 只带问题：默认常规档
+  clock.advance(5000)
+  await callTool(host, ownerWhere(), 'fish_view_video', { url: DY_SHARE, question: '好看吗' })
+  assert.equal(calls.at(-1).opts.depth, 'normal')
+  clock.advance(5000)
+  await callTool(host, ownerWhere(), 'fish_view_video', { url: DY_SHARE, detail: 'FAST' })
+  assert.deepEqual(calls.at(-1).opts, { depth: 'fast', comments: true })
+  // 群里 deep → normal
+  clock.advance(5000)
+  r = await callTool(host, groupWhere(), 'fish_view_video', { url: DY_SHARE, detail: 'deep' })
+  assert.equal(r.ok, true, r.message)
+  assert.equal(calls.at(-1).opts.depth, 'normal')
+  assert.match(r.message, /群里最多看到常规档/)
+  // 参数校验
+  for (const args of [{ url: DY_SHARE, detail: 'ultra' }, { url: DY_SHARE, question: 'a\u0007b' }, { url: DY_SHARE, question: 'x'.repeat(201) }]) {
+    const b = await callTool(host, ownerWhere(), 'fish_view_video', args)
+    assert.equal(b.ok, false, JSON.stringify(args).slice(0, 60))
+  }
+  // 理解失败：仍给公开信息
+  clock.advance(5000)
+  runtime.understand = { async understand() { throw new Error('model down SECRET') } }
+  r = await callTool(host, ownerWhere(), 'fish_view_video', { url: DY_SHARE, detail: 'normal' })
+  assert.equal(r.ok, true)
+  assert.match(r.message, /抖音视频/)
+  assert.match(r.message, /没看成视频内容/)
+  assert.doesNotMatch(r.message, /SECRET/)
+  // 理解服务没接：如实说
+  clock.advance(5000)
+  runtime.understand = null
+  r = await callTool(host, ownerWhere(), 'fish_view_video', { url: DY_SHARE, detail: 'fast' })
+  assert.equal(r.ok, true)
+  assert.match(r.message, /视频理解服务还没就绪/)
+})
+
+test('search_comments：抖音按关键词搜一级评论和楼中楼，大小写不敏感，读评论参数正确，仅主人可用', async () => {
+  const { runtime, host } = await makeRuntime()
+  const got = []
+  runtime.douyinRead = fakeDouyinReader({
+    async comments(ref, opts) {
+      got.push({ ref, opts })
+      return {
+        comments: [
+          { cid: '1', text: '这只猫好聪明 Cat', author: '甲', likes: 12, replies: [{ cid: '11', text: 'cat 真会开门', author: '乙', likes: 0 }] },
+          { cid: '2', text: '狗也会', author: '丙', likes: 3, replies: [] },
+          { cid: '3', text: '', author: '丁', replies: [] },
+        ],
+      }
+    },
+  })
+  const r = await callTool(host, ownerWhere(), 'fish_search_comments', { url: DY_SHARE, keyword: 'CAT' })
+  assert.equal(r.ok, true, r.message)
+  assert.match(r.message, /找到 2 条提到「CAT」/)
+  assert.match(r.message, /翻了 3 条评论/)
+  assert.match(r.message, /1\. 甲：这只猫好聪明 Cat（12 赞）/)
+  assert.match(r.message, /2\. \[楼中楼\] 乙：cat 真会开门/)
+  assert.equal(got[0].ref.url, 'https://v.douyin.com/iAbCdEf/')
+  assert.equal(got[0].opts.includeReplies, true)
+  assert.equal(got[0].opts.pages, 3)
+  assert.equal(got[0].opts.limit, 50)
+  assert.ok(got[0].opts.signal instanceof AbortSignal)
+  // 群里看不到、调不了
+  assert.ok(!namesFor(host, groupWhere()).includes('fish_search_comments'))
+  const g = await callTool(host, groupWhere(), 'fish_search_comments', { url: DY_SHARE, keyword: 'cat' })
+  assert.equal(g.ok, false)
+  // 没命中
+  const none = await callTool(host, ownerWhere(), 'fish_search_comments', { url: DY_SHARE, keyword: '兔子' })
+  assert.equal(none.ok, true)
+  assert.match(none.message, /没找到「兔子」/)
+  // 校验
+  for (const args of [{ url: DY_SHARE }, { url: DY_SHARE, keyword: 'x'.repeat(31) }, { url: DY_SHARE, keyword: 'a', limit: 0 }, { url: DY_SHARE, keyword: 'a', limit: 21 }, { url: 'https://example.com/1', keyword: 'a' }, { url: DY_SHARE, keyword: 'a', foo: 1 }]) {
+    const b = await callTool(host, ownerWhere(), 'fish_search_comments', args)
+    assert.equal(b.ok, false, JSON.stringify(args).slice(0, 80))
+  }
+})
+
+test('search_comments：B 站翻页 + 热评 + 楼中楼预览 + 补读楼（最多 5 楼）+ 条数上限 + 去重', async () => {
+  const { runtime, host } = await makeRuntime()
+  const pages = []
+  const threads = []
+  const mk = (rpid, text, extra = {}) => ({ rpid, author: { name: 'U' + rpid }, text, content: text, likes: 1, replyCount: 0, replies: [], ...extra })
+  runtime.biliRead = fakeBiliReader({
+    async comments(ref, opts) {
+      pages.push(opts.page)
+      if (opts.page === 1) {
+        return {
+          hots: [mk('1', '热评：猫猫')],
+          items: [mk('1', '热评：猫猫'), mk('2', '楼主', { replyCount: 9, replies: [mk('21', '预览里的猫猫')] }), ...Array.from({ length: 6 }, (_, i) => mk('3' + i, '无关', { replyCount: 2 }))],
+          hasMore: true,
+        }
+      }
+      return { items: [mk('4', '第二页猫猫')], hasMore: false }
+    },
+    async thread(ref, rpid, opts) {
+      threads.push(rpid)
+      if (rpid === '2') return { items: [mk('22', '楼里猫猫'), mk('21', '预览里的猫猫')] }
+      throw new Error('楼读不到')
+    },
+  })
+  let r = await callTool(host, ownerWhere(), 'fish_search_comments', { url: 'https://www.bilibili.com/video/BV1xx411c7mD', keyword: '猫猫' })
+  assert.equal(r.ok, true, r.message)
+  assert.deepEqual(pages, [1, 2])
+  assert.deepEqual(threads, ['2', '30', '31', '32', '33'], '只补读 5 楼；某楼失败不影响整体')
+  assert.match(r.message, /找到 4 条/)
+  assert.equal((r.message.match(/预览里的猫猫/g) || []).length, 1, '同一条楼中楼不重复')
+  assert.match(r.message, /\[楼中楼\] U22：楼里猫猫/)
+  // limit=1：找到一条就不再翻页
+  pages.length = 0
+  r = await callTool(host, ownerWhere(), 'fish_search_comments', { url: 'https://www.bilibili.com/video/BV1xx411c7mD', keyword: '猫猫', limit: 1 })
+  assert.match(r.message, /找到 1 条/)
+  assert.deepEqual(pages, [1])
+})
+
+test('search_comments：超时交付已找到的部分并注明；读取出错走统一错误文案', async () => {
+  const { runtime, host } = await makeRuntime()
+  runtime.config.commentSearchTimeoutMs = 50
+  let aborted = false
+  runtime.biliRead = fakeBiliReader({
+    async comments(ref, opts) {
+      if (opts.page === 1) return { items: [{ rpid: '1', author: { name: '甲' }, text: '猫猫一号', replies: [] }], hasMore: true }
+      return await new Promise(() => {}) // 第二页一直不回
+    },
+  })
+  runtime.douyinRead = fakeDouyinReader({
+    async comments(ref, opts) {
+      return await new Promise((_, reject) => opts.signal.addEventListener('abort', () => { aborted = true; reject(new Error('aborted')) }))
+    },
+  })
+  let r = await callTool(host, ownerWhere(), 'fish_search_comments', { url: 'https://www.bilibili.com/video/BV1xx411c7mD', keyword: '猫猫' })
+  assert.equal(r.ok, true, r.message)
+  assert.match(r.message, /找到 1 条/)
+  assert.match(r.message, /到时间了/)
+  r = await callTool(host, ownerWhere(), 'fish_search_comments', { url: DY_SHARE, keyword: '猫猫' })
+  assert.equal(r.ok, true, r.message)
+  assert.match(r.message, /没找到「猫猫」.*到时间了/)
+  assert.equal(aborted, true, '超时会中止抖音读取')
+  const verify = Object.assign(new Error('captcha token=abc'), { code: 'PLATFORM_VERIFY' })
+  runtime.douyinRead = fakeDouyinReader({ async comments() { throw verify } })
+  r = await callTool(host, ownerWhere(), 'fish_search_comments', { url: DY_SHARE, keyword: '猫猫' })
+  assert.equal(r.ok, false)
+  assert.doesNotMatch(r.message, /token=abc/)
 })

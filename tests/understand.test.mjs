@@ -605,3 +605,27 @@ test('证据带作者；没带评论时 normal 自己读一页 B 站热评，读
   assert.deepEqual(f.missing.filter((m) => m.startsWith('comments:')), ['comments:error:restricted'])
   assert.ok(f.sources.includes('subtitles'))
 })
+
+test('抖音：调用方带 comments:true（点名看视频）时 normal 补读一页热评；fast 仍不读；读失败如实记原因', async () => {
+  const { ask, calls } = fakeAsk()
+  const sub = fakeTranscript(PLATFORM_SUB).transcript
+  const got = []
+  const douyinRead = { async comments(ref, opts) { got.push({ ref, opts }); return { comments: [{ text: '抖音热评一' }, { text: '抖音热评二' }] } } }
+  const u = createUnderstand({ config: {}, ask, transcript: sub, douyinRead })
+  const { comments: _d, ...dy } = dyVideo()
+  const r = await u.understand(dy, { depth: 'normal', comments: true })
+  assert.equal(got.length, 1)
+  assert.equal(got[0].ref.id, '7123456789012345678')
+  assert.equal(got[0].ref.url, 'https://www.douyin.com/video/7123456789012345678')
+  assert.equal(got[0].opts.limit, 8)
+  assert.equal(got[0].opts.hotLimit, 0)
+  assert.equal(got[0].opts.includeReplies, false)
+  assert.ok(got[0].opts.signal instanceof AbortSignal)
+  assert.ok(r.sources.includes('comments'), r.sources.join(','))
+  assert.deepEqual(JSON.parse(calls[0].text.split('\n')[2]).comments, ['抖音热评一', '抖音热评二'])
+  await u.understand(dy, { depth: 'fast', comments: true })
+  assert.equal(got.length, 1, 'fast 不读评论')
+  const failing = createUnderstand({ config: {}, ask, transcript: sub, douyinRead: { async comments() { const e = new Error('x'); e.kind = 'verify'; throw e } } })
+  const f = await failing.understand(dy, { depth: 'normal', comments: true })
+  assert.deepEqual(f.missing.filter((m) => m.startsWith('comments:')), ['comments:error:verify'])
+})

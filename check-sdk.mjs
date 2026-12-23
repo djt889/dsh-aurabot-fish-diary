@@ -1,6 +1,6 @@
 /**
  * W13 更新：真实 SDK 入口冒烟（离线）。
- * 与 v0.1 版的差异：工具面改为 v1 的 19 个工具（不再要求旧 9 个名字）；auth 改由
+ * 与 v0.1 版的差异：工具面改为 v1 的 20 个工具（不再要求旧 9 个名字）；auth 改由
  * lib/entry.mjs 的 install 迁移到 createApp + tools.register，因此不再要求旧 middleware；
  * ctx.tool 工厂返回的工具名不带 aura-tool- 前缀（由宿主统一加）；定时器仍须挂上。
  */
@@ -22,7 +22,7 @@ const url=pathToFileURL(existsSync(sdk)?sdk:require.resolve('aurabot')).href
 registerHooks({resolve(name,context,next){return name==='aurabot'?{url,shortCircuit:true}:next(name,context)}})
 const mod=await import('./index.mjs')
 assert.equal(mod.name,'鱼游记');assert(mod.config)
-const expected=['fish_view_video','fish_search_video','fish_preview_video','fish_check_progress','fish_read_diary','fish_request_action','fish_list_pending','fish_approve_request','fish_reject_request','fish_read_summary','fish_share_summary','fish_manage_account','fish_browse_now','fish_search_bili','fish_search_douyin','fish_migrate_status','fish_migrate_dryrun','fish_migrate_apply','fish_migrate_rollback']
+const expected=['fish_view_video','fish_search_video','fish_preview_video','fish_check_progress','fish_read_diary','fish_request_action','fish_list_pending','fish_approve_request','fish_reject_request','fish_read_summary','fish_share_summary','fish_manage_account','fish_browse_now','fish_search_bili','fish_search_douyin','fish_migrate_status','fish_migrate_dryrun','fish_migrate_apply','fish_migrate_rollback','fish_search_comments']
 assert.deepEqual(mod.toolNames,expected)
 const initial=typeof mod.config==='function'?mod.config({}):{}
 for(const k of ['auto','share','reply','autoBrowse','autoShare','dmAutoReply','dmAutoSendVideo'])assert.notEqual(initial[k],true)
@@ -53,7 +53,7 @@ assert.deepEqual(result,{ok:true,message:'暂无摘要。'})
 assert.equal(factory(who('88')).length,0)
 await tick()
 assert.equal(factory(who('88')).length,0,'陌生人仍然拿不到任何工具')
-console.log('真实 SDK 入口加载、配置默认、19 工具注册、口令零注册、群内 5 公开工具与未绑定拒绝通过')
+console.log('真实 SDK 入口加载、配置默认、20 工具注册、口令零注册、群内 5 公开工具与未绑定拒绝通过')
 const {createBilibiliService}=await import(pathToFileURL(join(root,'lib/packages/modules/bilibili/service.js')))
 const service=createBilibiliService({...ctx,signal:new AbortController().signal},join(dir,'empty-accounts'))
 assert.deepEqual(service.accounts(),[])

@@ -1,7 +1,7 @@
 /**
  * W13 更新：工具面验收（离线，真实 createApp + 假宿主 ctx + 内存 store）。
  * 与原 v0.1 版的差异：旧版围绕 lib/entry.mjs 的 install/9 个旧工具/口令式审批；
- * v1 工具面改为 lib/tools/index.mjs 的 19 个工具，旧入口仅保留基线兼容（见 worklog W13）。
+ * v1 工具面改为 lib/tools/index.mjs 的 20 个工具，旧入口仅保留基线兼容（见 worklog W13）。
  * 本文件不再检查旧工具名 fish_decide_request 等，改用新工具名与新的注册方式。
  */
 import { test } from 'node:test'
@@ -34,8 +34,8 @@ const fakeReader = (over = {}) => {
   }
 }
 
-test('工具清单：导出名 19 个、与 entry/index 对外声明一致；不含旧工具名', () => {
-  const expected = ['fish_view_video', 'fish_search_video', 'fish_preview_video', 'fish_check_progress', 'fish_read_diary', 'fish_request_action', 'fish_list_pending', 'fish_approve_request', 'fish_reject_request', 'fish_read_summary', 'fish_share_summary', 'fish_manage_account', 'fish_browse_now', 'fish_search_bili', 'fish_search_douyin', 'fish_migrate_status', 'fish_migrate_dryrun', 'fish_migrate_apply', 'fish_migrate_rollback']
+test('工具清单：导出名 20 个、与 entry/index 对外声明一致；不含旧工具名', () => {
+  const expected = ['fish_view_video', 'fish_search_video', 'fish_preview_video', 'fish_check_progress', 'fish_read_diary', 'fish_request_action', 'fish_list_pending', 'fish_approve_request', 'fish_reject_request', 'fish_read_summary', 'fish_share_summary', 'fish_manage_account', 'fish_browse_now', 'fish_search_bili', 'fish_search_douyin', 'fish_migrate_status', 'fish_migrate_dryrun', 'fish_migrate_apply', 'fish_migrate_rollback', 'fish_search_comments']
   assert.deepEqual([...toolNames], expected)
   assert.deepEqual([...entryToolNames], expected)
   assert.deepEqual([...OWNER_TOOLS], expected)
@@ -43,9 +43,9 @@ test('工具清单：导出名 19 个、与 entry/index 对外声明一致；不
   for (const old of ['fish_decide_request']) assert.equal(toolNames.includes(old), false)
 })
 
-test('可见性：主人私聊 19 个；授权群仅 5 个公共工具；陌生人/越权/错 bot/错 selfId/错平台/未授权群一律 0', async () => {
+test('可见性：主人私聊 20 个；授权群仅 5 个公共工具；陌生人/越权/错 bot/错 selfId/错平台/未授权群一律 0', async () => {
   const { host } = await makeRuntime()
-  assert.equal(namesFor(host, ownerWhere()).length, 19)
+  assert.equal(namesFor(host, ownerWhere()).length, 20)
   assert.deepEqual([...namesFor(host, groupWhere())].sort(), PUBLIC_5)
   assert.deepEqual(namesFor(host, ownerWhere({ session: { ...ownerWhere().session, userId: '99999' } })), [])
   assert.deepEqual(namesFor(host, ownerWhere({ session: { ...ownerWhere().session, authority: 4 } })), [])

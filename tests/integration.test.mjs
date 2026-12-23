@@ -26,7 +26,7 @@ test('接线冒烟：15 个主人工具 / 5 个群工具；点赞投币等默认
   }
   const ownerNames = defsFor(host, ownerWhere()).map((d) => d.name)
   const groupNames = defsFor(host, groupWhere()).map((d) => d.name)
-  assert.equal(ownerNames.length, 19)
+  assert.equal(ownerNames.length, 20)
   assert.deepEqual(groupNames.sort(), ['fish_check_progress', 'fish_read_diary', 'fish_request_action', 'fish_search_video', 'fish_view_video'])
 
   // 真实创建：账号注册已成功把 bilibili 服务 provide 出来（tools.step 3b 已执行）

@@ -185,6 +185,7 @@ test('responder 主人 DM 视频分享：解析→理解→回原会话（B 站�
   assert.equal(w.understand.calls[0].video.site, 'bili')
   assert.equal(w.understand.calls[0].video.bvid, BV)
   assert.equal(w.understand.calls[0].opts.depth, 'normal')
+  assert.equal(w.understand.calls[0].opts.comments, true, '点名看视频要读热评（抖音也读）')
   assert.equal(w.gateway.calls.length, 1)
   const call = w.gateway.calls[0]
   assert.equal(call.action, 'dmSendVideo')

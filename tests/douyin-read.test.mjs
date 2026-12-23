@@ -1415,3 +1415,47 @@ test('页面脚本只读：不包含点击/输入/发布/写接口', () => {
   }
   assert.equal(API.followingList, '/aweme/v1/web/user/following/list/')
 })
+
+test('comments：pages 在同一页面里按 cursor 翻页并去重，hasMore=false 就停；最多 5 页', async () => {
+  const first = fixtureJson('comments-api.json')
+  const second = { ...fixtureJson('comments-api.json'), cursor: 40, has_more: 0 }
+  second.comments = [{ ...first.comments[0] }, { ...first.comments[0], cid: '7400000000000000199', text: '第二页的新评论', reply_comment_total: 0 }]
+  const h = createHarness({
+    api: (path, params) => {
+      if (path === API.comments) return jsonResponse(params.cursor === '0' ? first : second)
+      return rawResponse('')
+    },
+  })
+  const res = await h.read.comments(VIDEO_URL, { pages: 3, includeReplies: false })
+  const listCalls = h.calls.api.filter((c) => c.path === API.comments)
+  assert.deepEqual(listCalls.map((c) => c.params.cursor), ['0', '20'], '第二页 has_more=0 后不再翻')
+  assert.equal(h.calls.goto.length, 1, '翻页不重复跳转')
+  assert.equal(res.comments.length, 4, '重复评论去掉，新评论追加')
+  assert.equal(res.comments.at(-1).text, '第二页的新评论')
+  assert.equal(res.hasMore, false)
+  assert.equal(res.cursor, '40')
+  // 默认 1 页
+  const h1 = commentsHarness()
+  await h1.read.comments(VIDEO_URL, { includeReplies: false })
+  assert.equal(h1.calls.api.filter((c) => c.path === API.comments).length, 1)
+  // 上限 5 页
+  let n = 0
+  const h5 = createHarness({ api: (path) => (path === API.comments ? jsonResponse({ ...first, cursor: 20 + 20 * n++ }) : rawResponse('')) })
+  await h5.read.comments(VIDEO_URL, { pages: 99, includeReplies: false })
+  assert.equal(h5.calls.api.filter((c) => c.path === API.comments).length, 5)
+})
+
+test('comments：短链先跳转再从落地地址取 id；落地不是视频页 → unavailable(short-link-unresolved)', async () => {
+  const comments = fixtureJson('comments-api.json')
+  const h = createHarness({
+    landing: () => `https://www.douyin.com/video/${VIDEO_ID}?previous_page=app_code_link`,
+    api: (path) => (path === API.comments ? jsonResponse(comments) : rawResponse('')),
+  })
+  const res = await h.read.comments({ url: 'https://v.douyin.com/iAbCdEf/' }, { includeReplies: false })
+  assert.equal(h.calls.goto[0], 'https://v.douyin.com/iAbCdEf/')
+  assert.equal(h.calls.api[0].params.aweme_id, VIDEO_ID)
+  assert.equal(res.awemeId, VIDEO_ID)
+  const bad = createHarness({ landing: () => 'https://www.douyin.com/' })
+  await rejectsPlatform(bad.read.comments('https://v.douyin.com/iAbCdEf/'), 'unavailable', 'short-link-unresolved')
+  assert.equal(bad.calls.api.length, 0)
+})
