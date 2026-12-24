@@ -1,4 +1,4 @@
-/** 私信连发合并（入站侧）：等安静 8 秒 / 最多 30 秒、同会话合一批、每条记 done、游标到最后一条、重启不重回、信号入口。 */
+/** 私信连发合并（入站侧）：等安静 3 秒 / 最多 30 秒、同会话合一批、每条记 done、游标到最后一条、重启不重回、信号入口。 */
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { createInbound, BATCH_QUIET_MS, BATCH_MAX_MS } from '../lib/inbound/index.mjs'
@@ -49,24 +49,24 @@ function make(opts = {}) {
   return { inbound, responder, store, bus, time }
 }
 
-test('常量：安静 8 秒、最多 30 秒', () => {
-  assert.equal(BATCH_QUIET_MS, 8000)
+test('常量：安静 3 秒、最多 30 秒', () => {
+  assert.equal(BATCH_QUIET_MS, 3000)
   assert.equal(BATCH_MAX_MS, 30000)
 })
 
 for (const [name, mk] of [['B 站', bili], ['抖音', douyin]]) {
-  test(`${name}：连发 3 条，安静 8 秒后合成一批只交一次、顺序按时间；每条记 done、游标到最后一条`, async () => {
+  test(`${name}：连发 3 条，安静 3 秒后合成一批只交一次、顺序按时间；每条记 done、游标到最后一条`, async () => {
     const w = make()
     // 故意乱序到达，按 at 排
     assert.equal((await w.inbound.offer(mk('m2', 2000))).status, 'pending')
-    await w.time.advance(3000)
+    await w.time.advance(2000)
     await w.inbound.offer(mk('m1', 1000))
-    await w.time.advance(3000)
+    await w.time.advance(2000)
     await w.inbound.offer(mk('m3', 3000))
     // 重复读到同一条：不进批
     assert.equal((await w.inbound.offer(mk('m3', 3000))).duplicate, true)
-    await w.time.advance(7999)
-    assert.equal(w.responder.calls.length, 0, '没安静够 8 秒不处理')
+    await w.time.advance(2999)
+    assert.equal(w.responder.calls.length, 0, '没安静够 3 秒不处理')
     await w.time.advance(1)
     await w.inbound.flush()
     assert.equal(w.responder.calls.length, 1)
@@ -90,16 +90,16 @@ for (const [name, mk] of [['B 站', bili], ['抖音', douyin]]) {
 }
 
 test('30 秒上限：一直有新消息也不无限等，到点先处理已收到的，后来的进下一批', async () => {
-  const w = make()
+  const w = make({ config: { dmBatchQuietSeconds: 8 } })
   for (let i = 0; i < 6; i++) {
     await w.inbound.offer(bili(`k${i}`, 1000 + i))
-    await w.time.advance(6000) // 每 6 秒一条，永远等不到 8 秒安静
+    await w.time.advance(6000) // 先改回 8 秒安静：每 6 秒一条，永远等不到
   }
   // 第 0 条在 t0，30 秒到点时已收 k0..k4（k5 在 t0+30s 之后才到）
   for (let i = 0; i < 20 && !w.responder.calls.length; i++) await new Promise((r) => setImmediate(r))
   assert.equal(w.responder.calls.length, 1)
   assert.deepEqual(w.responder.calls[0].map((e) => e.messageId), ['k0', 'k1', 'k2', 'k3', 'k4'])
-  // k5 自己一批，安静 8 秒后单独处理（单条走 handle）
+  // k5 自己一批，安静后单独处理（单条走 handle）
   await w.time.advance(8000)
   await w.inbound.flush()
   assert.equal(w.responder.calls.length, 2)

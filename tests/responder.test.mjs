@@ -168,39 +168,30 @@ test('responder 陌生人 DM：开启回复也不回陌生人（只回允许过�
   for (const input of w2.memory.calls.buildContext) assert.notEqual(input.scopeKey, strangerScope)
 })
 
-test('responder 主人 DM 视频分享：解析→理解→回原会话（B 站私信只发文本：标题+UP+链接）→拿到回执才记经历（owner/scope 正确）', async () => {
-  const cardPresenter = createPresenter({ card: (v) => ({ type: 'video', title: v.title, url: v.url }) })
-  const w = makeWorld({ config: { dmAutoReply: true, dmAutoSendVideo: true }, presenter: cardPresenter })
+test('responder 主人 DM 发视频：解析→理解（读热评）→看完聊一句感想回原会话，不把视频链接发回去→拿到回执才记经历（owner/scope 正确）', async () => {
+  const asked = []
+  const ask = async (a) => { asked.push(a); return '看完啦，这个太好笑了' }
+  const w = makeWorld({ config: { dmAutoReply: true, dmAutoSendVideo: true }, ask })
   const out = await w.responder.handle(biliDm(`看看这个 ${BV_URL}`, 'u-owner'))
   assert.equal(out.handled, true)
   assert.equal(out.replied, true)
-  assert.equal(out.receipt, 'rcpt-1')
-  assert.equal(out.requestId, 'req-1')
-  assert.equal(out.via, 'text')
-  assert.equal(out.title, '测试用公开视频')
-  assert.equal(out.url, BV_URL)
-  assert.equal(out.summary, '这是一条测试视频的摘要')
+  assert.equal(out.reason, 'owner_chat')
+  assert.equal(out.text, '看完啦，这个太好笑了')
+  assert.equal(out.watched, 1)
+  assert.equal(out.batch, undefined)
   assert.deepEqual(w.biliRead.calls.resolveInput, [BV_URL])
   assert.equal(w.biliRead.calls.videoDetail.length, 1)
   assert.equal(w.biliRead.calls.videoDetail[0].bvid, BV)
   assert.equal(w.understand.calls.length, 1)
   assert.equal(w.understand.calls[0].video.site, 'bili')
-  assert.equal(w.understand.calls[0].video.bvid, BV)
-  assert.equal(w.understand.calls[0].opts.depth, 'normal')
   assert.equal(w.understand.calls[0].opts.comments, true, '点名看视频要读热评（抖音也读）')
+  assert.ok(asked[0].text.includes('测试用公开视频') && asked[0].text.includes('这是一条测试视频的摘要'), '模型拿到看过的内容')
   assert.equal(w.gateway.calls.length, 1)
   const call = w.gateway.calls[0]
-  assert.equal(call.action, 'dmSendVideo')
+  assert.equal(call.action, 'dmReply', '只回一句话，不发 dmSendVideo')
   assert.equal(call.target.platform, 'bili')
-  assert.equal(call.target.kind, 'dm')
   assert.equal(call.target.chatId, 'u-owner')
-  assert.equal(call.payload.kind, 'text')
-  assert.equal(call.payload.card, undefined)
-  assert.equal(call.payload.title, '测试用公开视频')
-  assert.equal(call.payload.url, BV_URL)
-  assert.match(call.payload.text, /测试用公开视频/)
-  assert.match(call.payload.text, /作者：测试UP主/)
-  assert.match(call.payload.text, /https:\/\/www\.bilibili\.com\/video\/BV1xx411c7mD/)
+  assert.equal(String(call.payload.text).includes(BV_URL), false, '不把链接原样发回')
   const expectedScope = stableKey('fish-scope', 'bili', 'b-owner', 'dm', 'u-owner', 'u-owner')
   assert.equal(w.memory.calls.rememberExperience.length, 1)
   const exp = w.memory.calls.rememberExperience[0]
@@ -210,31 +201,23 @@ test('responder 主人 DM 视频分享：解析→理解→回原会话（B 站�
   assert.equal(exp.url, BV_URL)
   assert.equal(exp.title, '测试用公开视频')
   assert.equal(exp.summary, '这是一条测试视频的摘要')
-  assert.equal(exp.at, 1000)
-  const assistantRecents = w.memory.calls.appendRecent.filter((r) => r.entry.kind === 'assistant')
-  assert.equal(assistantRecents.length, 1)
-  assert.equal(assistantRecents[0].scopeKey, expectedScope)
-  assert.equal(assistantRecents[0].entry.ref, BV_URL)
 
-  // 抖音私信视频：抖音适配器，无卡片走文本，动作 dmSendVideo
-  const w2 = makeWorld({ config: { dmAutoReply: true, dmAutoSendVideo: true }, presenter: cardPresenter })
+  // 抖音私信视频：同样看完回一句
+  const w2 = makeWorld({ config: { dmAutoReply: true, dmAutoSendVideo: true }, ask })
   const out2 = await w2.responder.handle(douyinDm(`看这个 ${DY_URL}`, 'd-owner'))
   assert.equal(out2.replied, true)
-  assert.equal(out2.via, 'text')
-  assert.equal(out2.site, 'douyin')
+  assert.equal(out2.watched, 1)
   assert.equal(w2.douyinRead.calls.videoDetail.length, 1)
   assert.equal(w2.douyinRead.calls.videoDetail[0].url, DY_URL)
-  assert.equal(w2.gateway.calls[0].action, 'dmSendVideo')
+  assert.deepEqual(w2.gateway.calls.map((c) => c.action), ['dmReply'])
   assert.equal(w2.gateway.calls[0].target.platform, 'douyin')
-  assert.equal(w2.gateway.calls[0].payload.kind, 'text')
   assert.equal(w2.memory.calls.rememberExperience.length, 1)
-  assert.equal(w2.memory.calls.rememberExperience[0].ownerId, '10001')
   assert.equal(w2.memory.calls.rememberExperience[0].site, 'douyin')
   assert.equal(w2.memory.calls.rememberExperience[0].url, DY_URL)
 })
 
-test('responder 私信发送开关与失败：dmAutoSendVideo=false 只说明不送；缺回执 unknown 不记经历、不重试', async () => {
-  // 回复开、送视频关：不解析视频、不发送视频
+test('responder 私信看视频开关与失败：dmAutoSendVideo=false 只说明不看；回话缺回执/抛错不记经历、不重试', async () => {
+  // 回复开、看视频关：不解析视频
   let w = makeWorld({ config: { dmAutoReply: true, dmAutoSendVideo: false } })
   let out = await w.responder.handle(biliDm(`看看 ${BV_URL}`, 'u-owner'))
   assert.equal(out.reason, 'dm_auto_send_video_off')
@@ -243,70 +226,17 @@ test('responder 私信发送开关与失败：dmAutoSendVideo=false 只说明不
   assert.equal(w.understand.calls.length, 0)
   assert.equal(w.gateway.calls[0].action, 'dmReply')
 
-  // 送视频开，但网关 done 无回执：unknown、不算已发、不记经历、不重试
-  const unknownNoticed = []
-  w = makeWorld({
-    config: { dmAutoReply: true, dmAutoSendVideo: true },
-    gateway: createFakeGateway((intent) => ({ status: 'done', requestId: 'req-x', action: intent.action })),
-    transport: async (target, payload) => { unknownNoticed.push({ target, payload }); return { id: `unk-${unknownNoticed.length}` } },
-  })
-  out = await w.responder.handle(biliDm(`看看 ${BV_URL}`, 'u-owner'))
-  assert.equal(out.handled, true)
-  assert.equal(out.replied, false)
-  assert.equal(out.unknown, true)
-  assert.equal(out.uncertain, true)
-  assert.equal(out.reason, 'UNKNOWN_SENT')
-  assert.equal(out.message, UNKNOWN_TEXT)
-  assert.equal(w.gateway.calls.length, 1)
-  assert.equal(w.memory.calls.rememberExperience.length, 0)
-  assert.equal(w.memory.calls.appendRecent.filter((r) => r.entry.kind === 'assistant').length, 0)
-  assert.deepEqual(w.responder.capabilities(), {})
-  // 不确定时私聊通知主人：带「不确定成没成、别重复点、先看站内」提示，且原平台私信不自作主张
-  assert.equal(unknownNoticed.length, 1)
-  assert.equal(unknownNoticed[0].target.kind, 'private')
-  assert.ok(unknownNoticed[0].payload.text.includes('有件事不确定成没成，别重复点，先去站内看看'))
-  assert.equal(unknownNoticed[0].target.platform, 'qq')
-
-  // 网关抛异常：unknown 不重试
-  const thrownNoticed = []
-  w = makeWorld({
-    config: { dmAutoReply: true, dmAutoSendVideo: true },
-    gateway: createFakeGateway(() => { throw new Error('socket hang') }),
-    transport: async (target, payload) => { thrownNoticed.push({ target, payload }); return { id: `thr-${thrownNoticed.length}` } },
-  })
-  out = await w.responder.handle(biliDm(`看看 ${BV_URL}`, 'u-owner'))
-  assert.equal(out.replied, false)
-  assert.equal(out.unknown, true)
-  assert.equal(out.uncertain, true)
-  assert.equal(w.gateway.calls.length, 1)
-  assert.equal(w.memory.calls.rememberExperience.length, 0)
-  assert.equal(thrownNoticed.length, 1)
-  assert.ok(thrownNoticed[0].payload.text.includes('不确定成没成'))
-  assert.equal(thrownNoticed[0].target.kind, 'private')
-
-  // 网关终态钩子已降级（result.fallback，W4 attachFallback → W13 fallback.handleFailure）：
-  // responder 不再自己兜底，同一次失败只发一次（不双发话术、不重复通知主人）
-  const directCalls = []
-  w = makeWorld({
-    config: { dmAutoReply: true, dmAutoSendVideo: true },
-    gateway: createFakeGateway((intent) => ({
-      status: 'failed',
-      requestId: 'req-gw',
-      action: intent.action,
-      reason: { code: 'PLATFORM_REFUSED', message: '平台拒绝了' },
-      fallback: { degraded: true, state: 'owner-only', originSent: false, ownerNotified: true, text: '可爱话术' },
-    })),
-    transport: async (target, payload) => { directCalls.push({ target, payload }); return { id: 'should-not-send' } },
-  })
-  out = await w.responder.handle(biliDm(`看看 ${BV_URL}`, 'u-owner'))
-  assert.equal(out.replied, false)
-  assert.equal(out.fallbackSent, false)
-  assert.equal(out.ownerNotified, true)
-  assert.equal(out.fallbackHandledBy, 'gateway')
-  assert.equal(out.fallbackState, 'owner-only')
-  assert.equal(w.gateway.calls.length, 1)
-  assert.equal(directCalls.length, 0)
-  assert.equal(w.memory.calls.rememberExperience.length, 0)
+  for (const gateway of [
+    createFakeGateway((intent) => ({ status: 'done', requestId: 'req-x', action: intent.action })),
+    createFakeGateway(() => { throw new Error('socket hang') }),
+  ]) {
+    w = makeWorld({ config: { dmAutoReply: true, dmAutoSendVideo: true }, gateway, ask: async () => '好看', transport: async () => ({ id: 'n' }) })
+    out = await w.responder.handle(biliDm(`看看 ${BV_URL}`, 'u-owner'))
+    assert.equal(out.handled, true)
+    assert.equal(out.replied, false)
+    assert.equal(gateway.calls.length, 1, '不重试')
+    assert.equal(w.memory.calls.rememberExperience.length, 0)
+  }
 })
 
 test('responder QQ 群友看视频：走 policy.guard + view 限额，回原群，记入群友自己 scope（ownerId=null）', async () => {

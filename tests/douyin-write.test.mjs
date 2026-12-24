@@ -2017,9 +2017,10 @@ test('peekUnread.listen：装上 WS 监听；第一次装上没看到连接就�
   assert.equal(await writer.peekUnread.listen({ url: () => PARK }), null)
 })
 
-test('peekUnread：不在停靠页先跳回去并返回 -2（角标没渲染，不读）；停靠页上才读角标；没有私信入口返回 -1', async () => {
+test('peekUnread：不在停靠页（多半在刷视频）同一页停够 30 秒才跳回并返回 -2；停靠页上才读角标；没有私信入口返回 -1', async () => {
   const config = { douyin: true, dmAutoReply: true, douyinOwner: SEC_UID }
-  const writer = createDouyinWrite({ config, clock: fakeClock() })
+  const clock = fakeClock()
+  const writer = createDouyinWrite({ config, clock })
   const PARK = 'https://www.douyin.com/user/self'
   const make = (entry) => {
     const st = { gotos: [], url: 'https://www.douyin.com/user/self/xxx' }
@@ -2032,8 +2033,17 @@ test('peekUnread：不在停靠页先跳回去并返回 -2（角标没渲染，�
       },
     }
   }
-  // 刚读完私信停在会话页：先回停靠页，这次不读角标（刚跳转读到的 0 会造成来回跳的死循环）
+  // 停在别的页：可能正在刷视频，先不拽走；同一页停够 30 秒再回停靠页，这次不读角标
   const a = make(2)
+  assert.equal(await writer.peekUnread(a.page), -2)
+  assert.deepEqual(a.st.gotos, [], '刚到这页，不打断')
+  clock.advance(20000)
+  a.st.url = 'https://www.douyin.com/video/1'
+  assert.equal(await writer.peekUnread(a.page), -2)
+  clock.advance(20000)
+  assert.equal(await writer.peekUnread(a.page), -2)
+  assert.deepEqual(a.st.gotos, [], '还在换页（刷着），不打断')
+  clock.advance(10000)
   assert.equal(await writer.peekUnread(a.page), -2)
   assert.deepEqual(a.st.gotos, [PARK])
   // 下一次已在停靠页：读出真实未读数，不再跳转

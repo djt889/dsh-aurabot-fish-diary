@@ -434,7 +434,7 @@ test('inbound.peekDouyin：未读变多才点进会话读（先随机等几秒�
   const hit = await w.inbound.peekDouyin()
   assert.equal(hit.triggered, true)
   assert.equal(waits.length, 1)
-  assert.ok(waits[0] >= 2000 && waits[0] <= 6000, `随机等待 ${waits[0]}ms 不在 2~6 秒`)
+  assert.ok(waits[0] >= 500 && waits[0] <= 1500, `随机等待 ${waits[0]}ms 不在 0.5~1.5 秒`)
   assert.equal(reads.length, 1)
   assert.equal(w.responder.handled.length, 1)
   // 未读保持不变：不再点进去
@@ -530,11 +530,13 @@ test('挂着听：WS 大帧触发读主人私信，心跳不触发；WS 正常�
   await w.inbound.stop()
 })
 
-test('挂着听：一小时跳页到上限就停掉盯角标和听信号读，私信只按 15 分钟低频读；没超限时信号照常读', async () => {
+test('挂着听：读私信自己一小时跳页到上限就停掉盯角标和听信号读，私信只按 15 分钟低频读；刷视频的跳页不算', async () => {
   const clock = fakeClock()
   const watch = { alive: true, open: true, openedAt: clock.now(), lastHeartbeatAt: clock.now(), lastSignalAt: 0, signals: 0 }
-  let over = false
-  const fakePage = { navStats: () => ({ count: over ? 20 : 3, limit: 20, over }) }
+  // 浏览器总跳页数：刷视频也会让它涨，但只有私信读写期间涨的才算私信的
+  let navs = 0
+  let perRead = 2
+  const fakePage = { navStats: () => ({ count: navs, limit: 20, over: navs >= 20 }) }
   const warns = []
   const reads = []
   const ctx = { platformAccounts: { async withPage(site, read) { return read(fakePage) } }, logger: { warn: (m) => warns.push(m) } }
@@ -543,15 +545,18 @@ test('挂着听：一小时跳页到上限就停掉盯角标和听信号读，�
   peek.listen = async () => watch
   const w = makeInbound({
     ctx, clock, accounts: { async list() { return [] } },
-    douyinReader: () => { reads.push(clock.now()); return { messages: [] } }, douyinPeek: peek, douyinEveryMs: 180000, sleep: async () => {},
+    douyinReader: () => { reads.push(clock.now()); navs += perRead; return { messages: [] } }, douyinPeek: peek, douyinEveryMs: 180000, sleep: async () => {},
   })
+  // 刷视频跳了 30 次：浏览器总数早过 20，私信照样能读
+  navs = 30
   await w.inbound.peekDouyin()
   clock.advance(10000)
   watch.lastSignalAt = clock.now()
   assert.equal((await w.inbound.onSignal()).triggered, true)
   assert.equal(reads.length, 1)
+  assert.equal(w.inbound.listenStatus().navOver, false, '刷视频的跳页不占私信额度')
   // 这次读私信把跳页数顶到上限
-  over = true
+  perRead = 18
   clock.advance(10000)
   watch.lastSignalAt = clock.now()
   assert.equal((await w.inbound.onSignal()).triggered, true)
@@ -569,9 +574,54 @@ test('挂着听：一小时跳页到上限就停掉盯角标和听信号读，�
   await w.inbound.pollOnce(clock.now() + 900000)
   assert.equal(reads.length, 3, '15 分钟后照样读私信')
   // 一小时窗口滑过去、计数回落：恢复主动跳页
-  over = false
+  perRead = 0
+  clock.advance(3600001)
   await w.inbound.pollOnce(clock.now() + 1800000)
   assert.equal(w.inbound.listenStatus().navOver, false)
+})
+
+test('挂着听：读私信撞上浏览器忙（正在刷视频）不等 15 分钟，10–20 秒后只重读抖音一次', async () => {
+  const clock = fakeClock()
+  const watch = { alive: true, open: true, openedAt: clock.now(), lastHeartbeatAt: clock.now(), lastSignalAt: 0, signals: 0 }
+  let busy = false
+  const reads = []
+  const ctx = {
+    platformAccounts: {
+      async withPage(site, read) {
+        if (busy) { const e = new Error('忙'); e.code = 'BUSY'; throw e }
+        return read({})
+      },
+    },
+    intervals: {},
+    setInterval(fn, ms, name) { this.intervals[name] = fn; return () => {} },
+    logger: { warn() {} },
+  }
+  const peek = async () => 0
+  peek.ready = () => true
+  peek.listen = async () => watch
+  const w = makeInbound({
+    ctx, clock, config: { dmAutoReply: true }, accounts: { async list() { return [] } },
+    douyinReader: () => { reads.push(clock.now()); return { messages: [] } }, douyinPeek: peek, douyinEveryMs: 180000, random: () => 0, sleep: async () => {},
+  })
+  await w.inbound.start()
+  const tick = async () => { ctx.intervals['fish-inbound-douyin-peek'](); for (let i = 0; i < 5; i++) await new Promise((r) => setTimeout(r, 0)) }
+  await tick() // 装上监听
+  // 信号来了，但浏览器被刷视频占着：没读成
+  busy = true
+  clock.advance(10000)
+  watch.lastSignalAt = clock.now(); watch.signals = 1
+  assert.equal((await w.inbound.onSignal()).triggered, true)
+  assert.equal(reads.length, 0)
+  // 刷完了，10 秒内还不重试
+  busy = false
+  clock.advance(9000); await tick()
+  assert.equal(reads.length, 0)
+  // 到点只重读抖音一次
+  clock.advance(1500); await tick()
+  assert.equal(reads.length, 1, '10 秒后重读')
+  clock.advance(15000); await tick()
+  assert.equal(reads.length, 1, '读成了就不再重试')
+  await w.inbound.stop()
 })
 
 test('inbound blocked 状态发 account.blocked 仅一次（冷却内去重、跨恢复后可再次提醒）；普通读取异常不崩', async () => {

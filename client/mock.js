@@ -485,7 +485,7 @@ globalThis.__FISH_MOCK__ = {
       },
       {
         "key": "dmAutoSendVideo",
-        "label": "私信里可以发视频链接给对方",
+        "label": "私信里看你发来的视频，再聊聊感想",
         "on": false
       },
       {
@@ -551,7 +551,7 @@ globalThis.__FISH_MOCK__ = {
       },
       {
         "key": "dmAutoSendVideo",
-        "label": "私信里可以发视频链接给对方",
+        "label": "私信里看你发来的视频，再聊聊感想",
         "kind": "flag",
         "value": false
       },
