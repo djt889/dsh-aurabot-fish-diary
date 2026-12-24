@@ -1,4 +1,4 @@
-/** 私信连发合并（入站侧）：等安静 3 秒 / 最多 30 秒、同会话合一批、每条记 done、游标到最后一条、重启不重回、信号入口。 */
+/** 私信连发合并（入站侧）：等安静 6 秒 / 最多 30 秒、同会话合一批、每条记 done、游标到最后一条、重启不重回、信号入口。 */
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { createInbound, BATCH_QUIET_MS, BATCH_MAX_MS } from '../lib/inbound/index.mjs'
@@ -49,13 +49,13 @@ function make(opts = {}) {
   return { inbound, responder, store, bus, time }
 }
 
-test('常量：安静 3 秒、最多 30 秒', () => {
-  assert.equal(BATCH_QUIET_MS, 3000)
+test('常量：安静 6 秒、最多 30 秒', () => {
+  assert.equal(BATCH_QUIET_MS, 6000)
   assert.equal(BATCH_MAX_MS, 30000)
 })
 
 for (const [name, mk] of [['B 站', bili], ['抖音', douyin]]) {
-  test(`${name}：连发 3 条，安静 3 秒后合成一批只交一次、顺序按时间；每条记 done、游标到最后一条`, async () => {
+  test(`${name}：连发 3 条，安静 6 秒后合成一批只交一次、顺序按时间；每条记 done、游标到最后一条`, async () => {
     const w = make()
     // 故意乱序到达，按 at 排
     assert.equal((await w.inbound.offer(mk('m2', 2000))).status, 'pending')
@@ -65,8 +65,8 @@ for (const [name, mk] of [['B 站', bili], ['抖音', douyin]]) {
     await w.inbound.offer(mk('m3', 3000))
     // 重复读到同一条：不进批
     assert.equal((await w.inbound.offer(mk('m3', 3000))).duplicate, true)
-    await w.time.advance(2999)
-    assert.equal(w.responder.calls.length, 0, '没安静够 3 秒不处理')
+    await w.time.advance(5999)
+    assert.equal(w.responder.calls.length, 0, '没安静够 6 秒不处理')
     await w.time.advance(1)
     await w.inbound.flush()
     assert.equal(w.responder.calls.length, 1)

@@ -580,7 +580,7 @@ test('挂着听：读私信自己一小时跳页到上限就停掉盯角标和�
   assert.equal(w.inbound.listenStatus().navOver, false)
 })
 
-test('挂着听：读私信撞上浏览器忙（正在刷视频）不等 15 分钟，10–20 秒后只重读抖音一次', async () => {
+test('挂着听：读私信撞上浏览器忙（正在刷视频）不等 15 分钟，3–5 秒后只重读抖音一次；等重读期间 busy() 为真，刷视频据此让路', async () => {
   const clock = fakeClock()
   const watch = { alive: true, open: true, openedAt: clock.now(), lastHeartbeatAt: clock.now(), lastSignalAt: 0, signals: 0 }
   let busy = false
@@ -612,13 +612,15 @@ test('挂着听：读私信撞上浏览器忙（正在刷视频）不等 15 分�
   watch.lastSignalAt = clock.now(); watch.signals = 1
   assert.equal((await w.inbound.onSignal()).triggered, true)
   assert.equal(reads.length, 0)
-  // 刷完了，10 秒内还不重试
+  assert.equal(w.inbound.busy(), true, '有私信等着重读：刷视频要让路')
+  // 刷视频让出浏览器了，3 秒内还不重试
   busy = false
-  clock.advance(9000); await tick()
+  clock.advance(2900); await tick()
   assert.equal(reads.length, 0)
   // 到点只重读抖音一次
-  clock.advance(1500); await tick()
-  assert.equal(reads.length, 1, '10 秒后重读')
+  clock.advance(200); await tick()
+  assert.equal(reads.length, 1, '3 秒后重读')
+  assert.equal(w.inbound.busy(), false, '读完了不再拦着刷视频')
   clock.advance(15000); await tick()
   assert.equal(reads.length, 1, '读成了就不再重试')
   await w.inbound.stop()

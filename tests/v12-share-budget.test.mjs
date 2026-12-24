@@ -44,17 +44,24 @@ function setup({ config = {}, autoact, sharecenter, biliRead, understand, clock 
   return { browse, sharecenter, clock, store, config: cfg }
 }
 
-test('自主分享：模型说值得才 offer(autonomous) 并直接 publish；不值得就不分享；手动刷不分享', async () => {
+test('自主转评论：模型挑中评论才 offer(autonomous, comment) 并直接 publish；没挑中就不转；手动刷不转；理解时要了评论池', async () => {
   const picks = { [bvid(1)]: true, [bvid(2)]: false, [bvid(3)]: true }
-  const autoact = { afterView: spy(async (v) => ({ done: [], share: picks[v.videoId] === true, shareWhy: `推荐${v.title}` })) }
-  const w = setup({ autoact })
+  const autoact = { afterView: spy(async (v, u) => ({ done: [], ...(picks[v.videoId] ? { forward: { text: `评论${v.title}`, author: '网友', likes: 9, why: `推荐${v.title}` } } : {}), seen: u.comments })) }
+  const opts = []
+  const understand = { understand: async (v, o) => { opts.push(o); return { summary: `要点：${v.title}`, points: [], comments: [{ text: '好笑', likes: 1 }] } } }
+  const w = setup({ autoact, understand, config: { autoShare: true } })
   const res = await w.browse.run({ site: 'bili', robotKey: 'rk', accountId: 'acc' })
   assert.equal(res.viewed, 3)
   assert.equal(w.sharecenter.offer.calls.length, 2)
   for (const [draft] of w.sharecenter.offer.calls) {
     assert.equal(draft.autonomous, true)
     assert.match(draft.reason, /^推荐/)
+    assert.match(draft.comment.text, /^评论/)
+    assert.equal(draft.comment.likes, 9)
   }
+  assert.equal(opts[0].comments, true)
+  assert.equal(opts[0].commentPool, true)
+  assert.deepEqual(autoact.afterView.calls[0][1].comments, [{ text: '好笑', likes: 1 }])
   assert.deepEqual(w.sharecenter.publish.calls.map((c) => c[0]), ['sh_1', 'sh_1'])
   assert.equal(res.drafts, 2)
 
@@ -81,21 +88,32 @@ test('sharecenter：autonomous 草稿直接 approved（decidedBy=self），不�
   assert.equal(b.state, 'pending-owner')
 })
 
-test('autoact：autoShare 开时就算动手开关全关也问模型要不要分享；模型不分享则 share=false', async () => {
+test('autoact：autoShare 开时就算动手开关全关也把评论区交给模型挑；挑中的评论原样带回；越界编号/没评论/开关关都不转', async () => {
   const clock = fakeClock()
   const store = openStore({ file: tempStorePath().file, clock })
   let asked = null
-  const ask = async ({ text }) => { asked = text; return '{"like":false,"favorite":false,"follow":false,"comment":"","share":true,"share_why":"这个做饭视频步骤很清楚你肯定喜欢","why":"有用"}' }
+  let reply = '{"like":false,"favorite":false,"follow":false,"comment":"","comment_pick":2,"comment_why":"切菜那段配这句太损了","why":"好笑"}'
+  const ask = async ({ text }) => { asked = text; return reply }
   const aa = createAutoAct({ config: { autoShare: true, autoAct: false, write: false }, clock, store, ask })
   const v = { site: 'bili', videoId: bvid(1), url: 'u', title: '做饭' }
-  const r = await aa.afterView(v, { summary: 's' })
-  assert.equal(r.share, true)
-  assert.match(r.shareWhy, /做饭/)
-  assert.match(asked, /可以分享给主人.*是/)
-  // autoShare 关：模型说要分享也不算
+  const comments = [{ text: '[表情包]', likes: 5 }, { text: '第一条', author: 'A', likes: 3 }, { text: '这刀工是在切菜还是在超度', author: 'B', likes: 1200 }]
+  const r = await aa.afterView(v, { summary: 's', comments })
+  assert.deepEqual(r.forward, { text: '这刀工是在切菜还是在超度', author: 'B', likes: 1200, why: '切菜那段配这句太损了' })
+  assert.match(asked, /评论区/)
+  assert.doesNotMatch(asked, /\[表情包\]/, '纯表情不给模型挑')
+  // 编号越界：不转
+  reply = reply.replace('"comment_pick":2', '"comment_pick":7')
+  assert.equal((await aa.afterView({ ...v, videoId: bvid(3) }, { summary: 's', comments })).forward, undefined)
+  // 没读到评论：不问模型也不转
+  asked = null
+  const r3 = await aa.afterView({ ...v, videoId: bvid(4) }, { summary: 's' })
+  assert.equal(r3.forward, undefined)
+  assert.equal(asked, null)
+  // autoShare 关：有评论也不转
+  reply = reply.replace('"comment_pick":7', '"comment_pick":2')
   const aa2 = createAutoAct({ config: { autoShare: false, autoAct: true, write: true, like: true }, clock, store, ask })
-  const r2 = await aa2.afterView({ ...v, videoId: bvid(2) }, { summary: 's' })
-  assert.notEqual(r2.share, true)
+  const r2 = await aa2.afterView({ ...v, videoId: bvid(2) }, { summary: 's', comments })
+  assert.equal(r2.forward, undefined)
 })
 
 test('每轮按条数：perRun 上限放宽到 20；按时间：到点就停', async () => {

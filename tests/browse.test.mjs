@@ -96,6 +96,7 @@ function setupBrowse(over = {}) {
     notify,
     sleep: over.sleep,
     random: over.random,
+    dmBusy: over.dmBusy,
   })
   return { browse, clock, tmp, store, config, journal, interests, understand, memory, notify, sharecenter, biliRead: over.biliRead, douyinRead: over.douyinRead, schedule: over.schedule }
 }
@@ -803,4 +804,26 @@ test('subscriptions：schedule.tick 经登记的 runner 自动跑时也只刷选
   assert.equal(dyRow.result.reason, 'AUTO_BROWSE_UNSUBSCRIBED')
   assert.equal(douyinRead.search.calls.length, 0, '抖音未订阅，调度自动跑也不能触达适配器')
   assert.deepEqual(journal.entries.map((e) => e.site), ['bili'])
+})
+
+test('插话：刷抖音每一步前看私信忙不忙，忙就每秒等一下，回完接着刷；不忙不等；B 站不让；最多让 3 分钟', async () => {
+  const waits = []
+  let busyLeft = 2
+  const douyinRead = fakeDouyinRead({ byTerm: { 美食: [douyinCandidate(1)] } })
+  const w = setupBrowse({ douyinRead, interests: fakeInterests({ topics: ['美食'] }), sleep: async (ms) => { waits.push(ms) }, dmBusy: () => busyLeft-- > 0 })
+  const res = await w.browse.run({ site: 'douyin', manual: true, robotKey: 'rk1', accountId: 'acc1' })
+  assert.equal(res.viewed, 1, '让完路接着看')
+  assert.deepEqual(waits, [1000, 1000], '私信忙两次，等两秒')
+  // 一直忙：最多等 180 次就接着刷，不卡死
+  const waits2 = []
+  const w2 = setupBrowse({ douyinRead: fakeDouyinRead({ byTerm: { 美食: [douyinCandidate(2)] } }), interests: fakeInterests({ topics: ['美食'] }), sleep: async (ms) => { waits2.push(ms) }, dmBusy: () => true })
+  assert.equal((await w2.browse.run({ site: 'douyin', manual: true, robotKey: 'rk1', accountId: 'acc1' })).viewed, 1)
+  assert.equal(waits2.filter((ms) => ms === 1000).length, 360, '详情前、理解前各让满 3 分钟')
+  // B 站私信不抢浏览器：不让
+  const waits3 = []
+  const biliRead = fakeBiliRead({ byTerm: { 美食: [biliCandidate(1)] } })
+  const w3 = setupBrowse({ biliRead, config: { minViews: 0 }, interests: fakeInterests({ topics: ['美食'] }), sleep: async (ms) => { waits3.push(ms) }, dmBusy: () => true })
+  await w3.browse.run({ site: 'bili', manual: true, robotKey: 'rk1', accountId: 'acc1' })
+  assert.equal(waits3.length, 0)
+  for (const x of [w, w2, w3]) x.tmp.cleanup?.()
 })
