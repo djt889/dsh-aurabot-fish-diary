@@ -1067,3 +1067,113 @@ test('responder 自动收藏表情：dmAutoCollectSticker 开着时主人发的�
   assert.equal(out2.replied, true)
   assert.equal(out2.collect, 'failed')
 })
+
+/* ───────────── 私信连发合并（2026-12-24）：几条合成一轮只回一次 ───────────── */
+
+test('responder.handleBatch：文字+表情+视频合成一轮，按顺序带类型；先看视频再回一句；只回一次', async () => {
+  for (const [name, mk, url] of [['抖音', douyinDm, DY_URL], ['B站', biliDm, BV_URL]]) {
+    const asked = []
+    const w = makeWorld({ config: { dmAutoReply: true, dmAutoSendVideo: true }, ask: async (a) => { asked.push(a); return '哈哈这个猫太逗了' } })
+    const sender = name === '抖音' ? 'd-owner' : 'u-owner'
+    const out = await w.responder.handleBatch([
+      mk('[发了一个表情：比心]', sender, { messageId: 'b-1', at: 1, media: STICKER('b-1') }),
+      mk(`[分享了一个视频] 《猫》 ${url}`, sender, { messageId: 'b-2', at: 2 }),
+      mk('这个好好笑', sender, { messageId: 'b-3', at: 3 }),
+    ])
+    assert.equal(out.replied, true, name)
+    assert.equal(out.reason, 'owner_chat')
+    assert.equal(out.batch, 3)
+    assert.equal(out.watched, 1)
+    assert.equal(asked.length, 1, `${name} 只问模型一次`)
+    const text = asked[0].text
+    const i1 = text.indexOf('[发了一个表情：比心]')
+    const i2 = text.indexOf('[分享了一个视频]')
+    const i3 = text.indexOf('这个好好笑')
+    assert.ok(i1 >= 0 && i1 < i2 && i2 < i3, text)
+    assert.ok(text.includes('你看了这个视频'), '看到的内容进上下文')
+    assert.ok(text.includes('这是一条测试视频的摘要'))
+    assert.equal(w.understand.calls.length, 1, '视频先看了')
+    assert.equal(w.gateway.calls.length, 1, `${name} 只发一条回复，不单独送视频卡片`)
+    assert.equal(w.memory.calls.rememberExperience.length, 1, '回成功才记经历')
+  }
+})
+
+test('responder.handleBatch：视频超过 2 个只看 2 个；开关关时不看并告诉模型别装看过', async () => {
+  const asked = []
+  const w = makeWorld({ config: { dmAutoReply: true, dmAutoSendVideo: true }, ask: async (a) => { asked.push(a); return '好多视频' } })
+  const ids = ['7300000000000000011', '7300000000000000012', '7300000000000000013']
+  await w.responder.handleBatch(ids.map((id, i) => douyinDm(`https://www.douyin.com/video/${id}`, 'd-owner', { messageId: `v-${i}`, at: i })))
+  assert.equal(w.douyinRead.calls.videoDetail.length, 2)
+  assert.equal(w.understand.calls.length, 2)
+  assert.ok(asked[0].text.includes('还有 1 个视频这次没看'))
+  const asked2 = []
+  const off = makeWorld({ config: { dmAutoReply: true, dmAutoSendVideo: false }, ask: async (a) => { asked2.push(a); return '嗯' } })
+  const out = await off.responder.handleBatch([douyinDm(DY_URL, 'd-owner', { messageId: 'o-1', at: 1 }), douyinDm('看这个', 'd-owner', { messageId: 'o-2', at: 2 })])
+  assert.equal(out.replied, true)
+  assert.equal(off.understand.calls.length, 0)
+  assert.ok(asked2[0].text.includes('别装作看过'))
+})
+
+test('responder.handleBatch：识图每批最多 2 张', async () => {
+  const seen = []
+  const asked = []
+  const w = makeWorld({ config: { dmAutoReply: true, vision: true }, ask: async (a) => { asked.push(a); return '图好看' }, seeImage: async (m) => { seen.push(m.url); return `看到${seen.length}` } })
+  await w.responder.handleBatch([1, 2, 3, 4].map((i) => biliDm('[发了一张图片]', 'u-owner', { messageId: `i-${i}`, at: i, media: { type: 'image', url: `https://i0.hdslb.com/${i}.png` } })))
+  assert.equal(seen.length, 2)
+  assert.deepEqual(seen, ['https://i0.hdslb.com/1.png', 'https://i0.hdslb.com/2.png'])
+  assert.ok(asked[0].text.includes('图上看到的：看到2'))
+  // vision 没开：一张都不识
+  const seen2 = []
+  const w2 = makeWorld({ config: { dmAutoReply: true }, ask: async () => '嗯', seeImage: async (m) => { seen2.push(m); return 'x' } })
+  await w2.responder.handleBatch([1, 2].map((i) => biliDm('[发了一张图片]', 'u-owner', { messageId: `j-${i}`, at: i, media: { type: 'image', url: `https://i0.hdslb.com/${i}.png` } })))
+  assert.equal(seen2.length, 0)
+})
+
+test('responder.handleBatch：「收藏这个表情」在批内指向它前面最近的表情；之前批里的表情也认；结果并进那一句回复', async () => {
+  const dw = fakeCollector()
+  const asked = []
+  const w = makeWorld({ config: { dmAutoReply: true }, ask: async (a) => { asked.push(a); return '收好啦，这个比心真可爱' }, douyinWrite: dw })
+  const out = await w.responder.handleBatch([
+    douyinDm('[发了一个表情：比心]', 'd-owner', { messageId: 's-a', at: 1, media: STICKER('s-a') }),
+    douyinDm('[发了一个表情：哭哭]', 'd-owner', { messageId: 's-b', at: 2, media: STICKER('s-b') }),
+    douyinDm('收藏这个表情', 'd-owner', { messageId: 'c-1', at: 3 }),
+  ])
+  assert.equal(dw.calls.length, 1)
+  assert.equal(dw.calls[0].payload.messageId, 's-b', '指向最近的那个')
+  assert.equal(out.collect, 'ok')
+  assert.equal(out.replied, true)
+  assert.ok(asked[0].text.includes('收藏表情，结果：收好啦'))
+  // 下一批只说收藏：用上一批记下的表情
+  await w.responder.handleBatch([douyinDm('帮我收藏表情', 'd-owner', { messageId: 'c-2', at: 4 }), douyinDm('谢谢', 'd-owner', { messageId: 'c-3', at: 5 })])
+  assert.equal(dw.calls[1].payload.messageId, 's-b')
+  // 自动收藏开着：批里每个表情各收一次，收藏指令点过的不再点
+  const dw2 = fakeCollector()
+  const w2 = makeWorld({ config: { dmAutoReply: true, dmAutoCollectSticker: true }, ask: async () => '好', douyinWrite: dw2 })
+  await w2.responder.handleBatch([
+    douyinDm('[发了一个表情：比心]', 'd-owner', { messageId: 's-x', at: 1, media: STICKER('s-x') }),
+    douyinDm('[发了一个表情：哭哭]', 'd-owner', { messageId: 's-y', at: 2, media: STICKER('s-y') }),
+    douyinDm('收藏这个表情', 'd-owner', { messageId: 'c-x', at: 3 }),
+  ])
+  assert.deepEqual(dw2.calls.map((c) => c.payload.messageId), ['s-y', 's-x'])
+})
+
+test('responder.handleBatch：陌生人照样不回；一条时等同 handle；混了别的会话拒绝', async () => {
+  const w = makeWorld({ config: { dmAutoReply: true }, ask: async () => '不该说' })
+  const out = await w.responder.handleBatch([douyinDm('a', 'stranger-d', { messageId: 'x1' }), douyinDm('b', 'stranger-d', { messageId: 'x2' })])
+  assert.equal(out.reason, 'stranger_silent')
+  assert.equal(w.gateway.calls.length, 0)
+  const one = await makeWorld({ config: { dmAutoReply: true }, ask: async () => '在呢' }).responder.handleBatch([biliDm('在吗')])
+  assert.equal(one.reason, 'owner_chat')
+  assert.equal(one.batch, undefined)
+  const mixed = await w.responder.handleBatch([douyinDm('a', 'd-owner', { messageId: 'y1' }), biliDm('b', 'u-owner', { messageId: 'y2' })])
+  assert.equal(mixed.reason, 'batch_mixed')
+})
+
+test('responder.handleBatch：回复发送失败（结果不明）原样带回 unknown，不重试不降级重发', async () => {
+  const gateway = { calls: [], async execute(intent) { gateway.calls.push(intent); return { status: 'unknown', requestId: 'r-u' } } }
+  const w = makeWorld({ config: { dmAutoReply: true }, ask: async () => '好', gateway })
+  const out = await w.responder.handleBatch([biliDm('a', 'u-owner', { messageId: 'f1' }), biliDm('b', 'u-owner', { messageId: 'f2' })])
+  assert.equal(out.replied, false)
+  assert.equal(gateway.calls.length, 1)
+  assert.ok(out.unknown === true || out.uncertain === true || /unknown/i.test(String(out.reason)), JSON.stringify(out))
+})
