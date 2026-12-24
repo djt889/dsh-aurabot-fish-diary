@@ -27,7 +27,8 @@ test('配置 schema：键唯一、默认值安全', () => {
   }
   // 兜底：任何默认开启的布尔键都必须在显式白名单里（只允许安全提醒/降级说明/主人确认，不是业务写开关）
   // biliShareQQ / douyinShareQQ 只决定分享要不要同时发到主人自己的 QQ
-  const SAFE_DEFAULT_ON = ['requireOwnerConfirm', 'notifyOwnerOnBlock', 'fallbackEnabled', 'autoActReport', 'biliShareQQ', 'douyinShareQQ', ...OWNER_ON]
+  // dmListen 只是换一种更省跳页的方式读主人私信，不触达平台写
+  const SAFE_DEFAULT_ON = ['requireOwnerConfirm', 'notifyOwnerOnBlock', 'fallbackEnabled', 'autoActReport', 'biliShareQQ', 'douyinShareQQ', 'dmListen', ...OWNER_ON]
   for (const [key, value] of Object.entries(config.defaults)) {
     if (value === true) assert.ok(SAFE_DEFAULT_ON.includes(key), `${key} 默认开启但不在安全白名单里`)
   }
@@ -53,7 +54,7 @@ test('配置 schema：键唯一、默认值安全', () => {
     assert.ok(config.defaults.fallbackTemplates.every((tpl) => tpl.includes(holder)), `每条默认模板都应含 ${holder}`)
   }
   assert.ok(config.defaults.fallbackTemplates.some((tpl) => tpl.includes('{reason}')), '至少部分默认模板带 {reason}')
-  assert.equal(Object.keys(owners).length, 87, '配置键总数 87（80 + 每轮按条数/按时间 2 项 + 活跃度/群友档位 2 项 + 分平台转发 QQ 2 项 + 私信表情自动收藏 1 项）')
+  assert.equal(Object.keys(owners).length, 88, '配置键总数 88（80 + 每轮按条数/按时间 2 项 + 活跃度/群友档位 2 项 + 分平台转发 QQ 2 项 + 私信表情自动收藏 1 项 + 挂着听私信 1 项）')
   assert.deepEqual(config.defaults.shareChannels, ['QQ', 'B站私信', '抖音私信'], '旧键保留默认值，已不起作用')
   assert.equal(config.defaults.douyinOwner, '')
 })
