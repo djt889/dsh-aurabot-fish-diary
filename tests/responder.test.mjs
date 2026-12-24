@@ -1107,3 +1107,54 @@ test('responder.handleBatch：回复发送失败（结果不明）原样带回 u
   assert.equal(gateway.calls.length, 1)
   assert.ok(out.unknown === true || out.uncertain === true || /unknown/i.test(String(out.reason)), JSON.stringify(out))
 })
+
+test('主人发抖音视频：像朋友一样先反应再点评；模型说喜欢就点赞（自主路径），挑中的评论用评论卡片转回去；纯文本回复照旧', async () => {
+  const asked = []
+  let reply = '{"reply":"哈哈哈哈 那个切菜的眼神绝了","like":true,"comment_pick":2}'
+  const ask = async (a) => { asked.push(a); return reply }
+  const shared = []
+  let cardResult = { ok: true, receipt: { id: 'cshare:1' } }
+  const douyinWrite = { async shareComment(intent) { shared.push(intent); return cardResult } }
+  const understand = createFakeUnderstand({ comments: [{ text: '第一条', likes: 1 }, { text: '这刀工是在超度', author: '网友B', likes: 1200, cid: '7450000000000000001' }] })
+  const cfg = { dmAutoReply: true, dmAutoSendVideo: true, autoShare: true, autoAct: true, like: true, write: true }
+  const w = makeWorld({ config: cfg, ask, douyinWrite, understand })
+  const out = await w.responder.handle(douyinDm(`看看 ${DY_URL}`))
+  assert.equal(out.text, '哈哈哈哈 那个切菜的眼神绝了', '只发 reply，不把 JSON 发出去')
+  assert.equal(understand.calls[0].opts.commentPool, true)
+  assert.match(asked[0].system, /哈哈哈哈/)
+  assert.match(asked[0].text, /2\. 这刀工是在超度（赞1200）/)
+  assert.deepEqual(w.gateway.calls.map((c) => c.action), ['dmReply', 'like'], '先回话再点赞')
+  const like = w.gateway.calls[1]
+  assert.equal(like.autonomy, true)
+  assert.equal(like.origin.kind, 'autonomy')
+  assert.equal(like.actor.role, 'self')
+  assert.equal(like.target.awemeId, DY_ID)
+  assert.equal(shared.length, 1)
+  assert.equal(shared[0].target.chatId, 'd-owner')
+  assert.deepEqual([shared[0].payload.videoId, shared[0].payload.cid, shared[0].payload.commentText], [DY_ID, '7450000000000000001', '这刀工是在超度'])
+  assert.deepEqual(out.reacted, [{ action: 'like', ok: true }, { action: 'forward', ok: true }])
+
+  // 卡片确定没发出去：引用原文发一条文字
+  cardResult = { ok: false, definitelyNotSent: true }
+  const w2 = makeWorld({ config: cfg, ask, douyinWrite, understand })
+  await w2.responder.handle(douyinDm(`看看 ${DY_URL}`))
+  assert.equal(w2.gateway.calls.at(-1).payload.text, '「这刀工是在超度」 @网友B')
+
+  // 不点赞、不转；点赞开关关着也不点
+  reply = '{"reply":"挺可爱的","like":false,"comment_pick":0}'
+  const w3 = makeWorld({ config: { ...cfg, like: false }, ask, douyinWrite, understand })
+  const o3 = await w3.responder.handle(douyinDm(`看看 ${DY_URL}`))
+  assert.deepEqual(w3.gateway.calls.map((c) => c.action), ['dmReply'])
+  assert.equal(o3.reacted, undefined)
+  reply = '{"reply":"喜欢","like":true,"comment_pick":0}'
+  const w4 = makeWorld({ config: { ...cfg, like: false }, ask, douyinWrite, understand })
+  await w4.responder.handle(douyinDm(`看看 ${DY_URL}`))
+  assert.deepEqual(w4.gateway.calls.map((c) => c.action), ['dmReply'], '点赞开关关着不点')
+
+  // 模型回纯文本（不是 JSON）：整段当回复，不动手
+  reply = '看完啦 好好笑'
+  const w5 = makeWorld({ config: cfg, ask, douyinWrite, understand })
+  const o5 = await w5.responder.handle(douyinDm(`看看 ${DY_URL}`))
+  assert.equal(o5.text, '看完啦 好好笑')
+  assert.deepEqual(w5.gateway.calls.map((c) => c.action), ['dmReply'])
+})

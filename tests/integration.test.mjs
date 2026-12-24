@@ -413,6 +413,25 @@ test('分享观后感：三个渠道卡片发出后补一条评语；评语失�
   shareResult = { ok: false, uncertain: true, definitelyNotSent: false, code: 'UNKNOWN_SENT', message: '不确定' }
   assert.equal((await share(dy, dyVideo, 'note-dy-unknown')).status, 'unknown')
   assert.deepEqual(used.map((u) => u[0]), ['card'])
+
+  // 抖音转评论：评论卡片成功后补一句理由；卡片确定没发出去才退回整段文字；不确定就停
+  const dyComment = { ...dyVideo, comment: true, cid: '7450000000000000001', commentText: '这刀工是在超度', text: NOTE + '\n「这刀工是在超度」' }
+  let cardResult = { ok: true, receipt: { id: 'cshare:1', at: clock.now() } }
+  dmResult = { ok: true, receipt: { id: 'dy-2', at: clock.now() } }
+  runtime.douyinWrite.shareComment = async (intent) => { used.push(['ccard', intent.payload.cid, intent.payload.commentText]); return cardResult }
+  used.length = 0
+  assert.equal((await share(dy, dyComment, 'cmt-ok')).status, 'done')
+  assert.deepEqual(used.map((u) => u[0]), ['ccard', 'dm'])
+  assert.deepEqual(used[0].slice(1), ['7450000000000000001', '这刀工是在超度'], 'cid 和原文过了审批单字段白名单')
+  assert.equal(used[1][1], NOTE)
+  used.length = 0
+  cardResult = { ok: false, definitelyNotSent: true, code: 'PLATFORM_NO_UI', message: '没找到' }
+  assert.equal((await share(dy, dyComment, 'cmt-fallback')).status, 'done')
+  assert.deepEqual(used.map((u) => [u[0], u[0] === 'dm' ? u[1] : '']), [['ccard', ''], ['dm', dyComment.text]], '退回文字只发一条，不再补理由')
+  used.length = 0
+  cardResult = { ok: false, uncertain: true, definitelyNotSent: false, code: 'UNKNOWN_SENT', message: '不确定' }
+  assert.equal((await share(dy, dyComment, 'cmt-unknown')).status, 'unknown')
+  assert.deepEqual(used.map((u) => u[0]), ['ccard'])
 })
 
 test('新增执行器 dmReply / dmSendVideo：经真实 router → gateway → B 站 send_msg；成功只认 msg_key，未知/拒绝不重试', async () => {

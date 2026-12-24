@@ -2175,3 +2175,71 @@ test('collectSticker：点了没反馈 → unknown 且不重点；页面提示�
     assert.equal(accounts.calls.length, 0, '参数不对就不碰浏览器')
   }
 })
+
+/* ───── shareComment：评论自己的分享面板（面板未实号核对，按视频分享面板的样子认人） ───── */
+
+function makeCommentShareWriter(opt = {}) {
+  const VID = '7300000000000000001'
+  const st = { gotos: [], clicks: [], marks: [], button: opt.button ?? '分享' }
+  const page = {
+    goto: async (url) => { st.gotos.push(url) },
+    click: async (sel) => { st.clicks.push(sel); if (sel === '[data-fish-share="1"]' && opt.flips !== false) st.button = '捎句话' },
+    waitForResponse: async () => (opt.response ?? null),
+    url: () => `https://www.douyin.com/video/${VID}`,
+    evaluate: async (script) => {
+      const s = String(script)
+      if (s.startsWith('/*fish-write:snapshot')) return { url: `https://www.douyin.com/video/${VID}`, guard: opt.guard || {}, video: { scope: true, ids: [VID] } }
+      if (s.includes('comment-item')) { st.marks.push(s); return opt.found ?? 'ok' }
+      if (s.includes('__reactFiber$')) return st.clicks.includes('[data-fish-cshare="1"]') && !opt.notInPanel ? st.button : ''
+      if (s.includes('data-fish-share="1"')) return st.button
+      return { url: `https://www.douyin.com/video/${VID}`, guard: opt.guard || {}, video: { scope: true, ids: [VID] } }
+    },
+  }
+  const accounts = fakePlatformAccounts({ page })
+  const writer = createDouyinWrite({ platformAccounts: accounts, clock: fakeClock(), sleep: async () => {}, pollMs: 10, openWaitMs: 30, editorWaitMs: 30, confirmTimeoutMs: 30, panelWaitMs: 0 })
+  return { writer, st }
+}
+const CSHARE = (extra = {}) => ({
+  action: 'share', target: { platform: 'douyin', kind: 'dm', chatId: SEC_UID },
+  payload: { videoId: '7300000000000000001', cid: '7450000000000000001', commentText: '这刀工是在切菜还是在超度[捂脸]' }, idempotencyKey: 'cshare-k1', ...extra,
+})
+
+test('shareComment：打开视频页 → 按 cid 找到那条评论点它的「分享」→ 面板里按 secUid 点主人那行 → 按钮变「捎句话」算成功；同 key 不重发', async () => {
+  const { writer, st } = makeCommentShareWriter()
+  const r = await writer.shareComment(CSHARE())
+  assert.equal(r.ok, true, JSON.stringify(r))
+  assert.deepEqual(st.gotos, ['https://www.douyin.com/video/7300000000000000001'])
+  assert.deepEqual(st.clicks, ['[data-fish-cshare="1"]', '[data-fish-share="1"]'])
+  assert.match(st.marks[0], /7450000000000000001/)
+  assert.match(st.marks[0], /这刀工是在切菜还是在超度"/, '原文兜底去掉了 [捂脸] 这类表情码')
+  assert.equal((await writer.shareComment(CSHARE())).ok, true)
+  assert.equal(st.clicks.length, 2, '同一个幂等键不再点')
+  // 之前就分享过（面板里已是「捎句话」）：不再点
+  const done = makeCommentShareWriter({ button: '捎句话' })
+  assert.equal((await done.writer.shareComment(CSHARE())).ok, true)
+  assert.deepEqual(done.st.clicks, ['[data-fish-cshare="1"]'])
+})
+
+test('shareComment：点发送之前失败（没找到评论/没分享按钮/面板里没有主人/参数不对）→ 确定没发；点了没反应 → unknown 不重点', async () => {
+  for (const opt of [{ found: '' }, { found: 'no-button' }, { notInPanel: true }]) {
+    const { writer, st } = makeCommentShareWriter(opt)
+    const r = await writer.shareComment(CSHARE())
+    assert.equal(r.ok, false, JSON.stringify(opt))
+    assert.equal(r.definitelyNotSent, true, JSON.stringify(opt))
+    assert.equal(st.clicks.includes('[data-fish-share="1"]'), false)
+  }
+  for (const bad of [{ target: { platform: 'douyin', chatId: '12345' } }, { payload: { videoId: 'x', cid: '7450000000000000001' } }, { payload: { videoId: '7300000000000000001', commentText: '短' } }]) {
+    const { writer, st } = makeCommentShareWriter()
+    const r = await writer.shareComment(CSHARE(bad))
+    assert.equal(r.definitelyNotSent, true, JSON.stringify(bad))
+    assert.equal(st.gotos.length, 0)
+  }
+  const { writer, st } = makeCommentShareWriter({ flips: false })
+  const r = await writer.shareComment(CSHARE())
+  assert.equal(r.ok, false)
+  assert.equal(r.uncertain, true)
+  assert.equal((await writer.shareComment(CSHARE())).uncertain, true)
+  assert.equal(st.clicks.filter((c) => c === '[data-fish-share="1"]').length, 1, '不确定也不再点')
+  // 发送接口回了就算成功，哪怕按钮没来得及变
+  assert.equal((await makeCommentShareWriter({ flips: false, response: { ok: true, status: 200, method: 'POST' } }).writer.shareComment(CSHARE())).ok, true)
+})

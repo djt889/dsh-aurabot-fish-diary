@@ -1410,7 +1410,7 @@ test('页面脚本只读：不包含点击/输入/发布/写接口', () => {
   }
   // 接口白名单只有 /aweme/v1/web/ 下的只读 GET 路径
   for (const path of Object.values(API)) {
-    assert.match(path, /^\/aweme\/v1\/web\/[a-z/]+\/$/)
+    assert.match(path, /^\/aweme\/v1\/web\/[a-z0-9_/]+\/$/)
     assert.equal(/publish|create|send|delete|update|follow\/action/.test(path), false)
   }
   assert.equal(API.followingList, '/aweme/v1/web/user/following/list/')
@@ -1458,4 +1458,32 @@ test('comments：短链先跳转再从落地地址取 id；落地不是视频页
   const bad = createHarness({ landing: () => 'https://www.douyin.com/' })
   await rejectsPlatform(bad.read.comments('https://v.douyin.com/iAbCdEf/'), 'unavailable', 'short-link-unresolved')
   assert.equal(bad.calls.api.length, 0)
+})
+test('comments 顺带读弹幕：按时长均匀分段（最多 4 段，每段 32 秒），丢广告，offset 换成秒；没给 danmaku 不读；读失败只带原因', async () => {
+  const comments = fixtureJson('comments-api.json')
+  const dm = (start) => jsonResponse({ status_code: 0, total: 57, danmaku_list: [
+    { text: ` 哈哈哈 ${start}`, offset_time: start + 1500, digg_count: 3 },
+    { text: '广告', offset_time: start + 2000, is_ad: true },
+    { text: '   ', offset_time: start },
+  ] })
+  const h = createHarness({ api: (path, params) => (path === API.comments ? jsonResponse(comments) : path === API.danmaku ? dm(Number(params.start_time)) : rawResponse('')) })
+  const res = await h.read.comments({ url: VIDEO_URL }, { includeReplies: false, danmaku: { durationMs: 200000 } })
+  const segs = h.calls.api.filter((c) => c.path === API.danmaku).map((c) => [c.params.start_time, c.params.end_time, c.params.item_id])
+  assert.deepEqual(segs, [['0', '32000', VIDEO_ID], ['56000', '88000', VIDEO_ID], ['112000', '144000', VIDEO_ID], ['168000', '200000', VIDEO_ID]])
+  assert.equal(h.calls.goto.length, 1, '同一个页面里读，不多开页')
+  assert.equal(res.danmaku.total, 57)
+  assert.deepEqual(res.danmaku.items.map((d) => [d.at, d.text]), [[1, '哈哈哈 0'], [57, '哈哈哈 56000'], [113, '哈哈哈 112000'], [169, '哈哈哈 168000']])
+  // 短视频 / 时长未知：只读一段
+  const h1 = createHarness({ api: (path) => (path === API.comments ? jsonResponse(comments) : dm(0)) })
+  await h1.read.comments({ url: VIDEO_URL }, { includeReplies: false, danmaku: { durationMs: 0 } })
+  assert.equal(h1.calls.api.filter((c) => c.path === API.danmaku).length, 1)
+  // 没要弹幕：不读
+  const h0 = createHarness({ api: (path) => (path === API.comments ? jsonResponse(comments) : dm(0)) })
+  assert.equal((await h0.read.comments({ url: VIDEO_URL }, { includeReplies: false })).danmaku, undefined)
+  assert.equal(h0.calls.api.filter((c) => c.path === API.danmaku).length, 0)
+  // 弹幕接口失败：评论照常，弹幕带原因
+  const hf = createHarness({ api: (path) => (path === API.comments ? jsonResponse(comments) : rawResponse('', 403)) })
+  const rf = await hf.read.comments({ url: VIDEO_URL }, { includeReplies: false, danmaku: { durationMs: 90000 } })
+  assert.ok(rf.comments.length > 0)
+  assert.deepEqual(rf.danmaku, { total: 0, items: [], reason: 'http-403' })
 })

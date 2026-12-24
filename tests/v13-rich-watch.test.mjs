@@ -80,7 +80,7 @@ test('理解：弹幕读失败只记原因，不影响总结', async () => {
   assert.ok(r.missing.some((m) => m.startsWith('danmaku:error:')))
 })
 
-test('分享中心：转评论草稿发出去的是评论原文 + 视频标题 + 为什么好笑，不带视频链接、不当视频卡片', async () => {
+test('分享中心：转评论像朋友随手转发：先说为什么好笑，再贴评论原文和出处视频；cid 和原文带给执行器发评论卡片', async () => {
   const clock = fakeClock()
   const store = openStore({ file: tempStorePath().file, clock })
   const intents = []
@@ -89,7 +89,7 @@ test('分享中心：转评论草稿发出去的是评论原文 + 视频标题 +
   const a = await sc.offer({
     ownerId: '10001', scopeKey: 'k', reason: '切菜那段配这句太损了', allowed: true, propose: true, silent: false, autonomous: true,
     video: { site: 'bili', videoId: bvid(1), url: `https://www.bilibili.com/video/${bvid(1)}`, title: '切菜教学' },
-    comment: { text: '这刀工是在切菜还是在超度', author: '网友B', likes: 1200 },
+    comment: { text: '这刀工是在切菜还是在超度', author: '网友B', likes: 1200, cid: '7450000000000000001' },
   })
   assert.equal(a.state, 'approved')
   await sc.publish(a.id)
@@ -97,8 +97,25 @@ test('分享中心：转评论草稿发出去的是评论原文 + 视频标题 +
   const p = intents[0].payload
   assert.equal(p.comment, true)
   assert.equal(p.kind, 'text')
-  assert.match(p.text, /《切菜教学》/)
-  assert.match(p.text, /「这刀工是在切菜还是在超度」（网友B · 赞 1200）/)
-  assert.match(p.text, /太损了/)
-  assert.doesNotMatch(p.text, /bilibili\.com/)
+  assert.equal(p.cid, '7450000000000000001')
+  assert.equal(p.commentText, '这刀工是在切菜还是在超度')
+  assert.equal(p.text, `切菜那段配这句太损了\n「这刀工是在切菜还是在超度」 @网友B\n来自视频 #切菜教学\nhttps://www.bilibili.com/video/${bvid(1)}`)
+  assert.doesNotMatch(p.text, /笑到我了/, '不用模板腔')
+})
+
+test('理解：抖音读评论时顺带读弹幕（传时长毫秒），弹幕进资料；评论池保留 cid 供转评论卡片', async () => {
+  const asks = []
+  const seen = []
+  const douyinRead = {
+    async comments(ref, opts) {
+      seen.push(opts)
+      return { comments: [{ cid: '7450000000000000001', text: '这刀工在超度', author: '甲', likes: 900 }], danmaku: { total: 30, items: [{ at: 3, text: '哈哈哈哈' }, { at: 9, text: '刀呢' }] } }
+    },
+  }
+  const u = createUnderstand({ config: {}, clock: fakeClock(), douyinRead, ask: async (o) => { asks.push(o); return '{"summary":"讲切菜","points":["快"]}' } })
+  const r = await u.understand({ site: 'douyin', videoId: '7300000000000000001', url: 'https://www.douyin.com/video/7300000000000000001', title: '切菜', duration: 75 }, { depth: 'normal', comments: true, commentPool: true })
+  assert.equal(seen[0].danmaku.durationMs, 75000)
+  assert.ok(r.sources.includes('danmaku'))
+  assert.deepEqual(JSON.parse(asks[0].text.split('\n')[2]).danmaku, { total: 30, sample: ['3s 哈哈哈哈', '9s 刀呢'] })
+  assert.deepEqual(r.comments, [{ text: '这刀工在超度', author: '甲', likes: 900, cid: '7450000000000000001' }])
 })

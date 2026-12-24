@@ -88,7 +88,7 @@ test('sharecenter：autonomous 草稿直接 approved（decidedBy=self），不�
   assert.equal(b.state, 'pending-owner')
 })
 
-test('autoact：autoShare 开时就算动手开关全关也把评论区交给模型挑；挑中的评论原样带回；越界编号/没评论/开关关都不转', async () => {
+test('autoact：autoShare 开时就算动手开关全关也让模型判断转视频还是转评论；挑中的评论带 cid 原样带回；越界编号/开关关都不转', async () => {
   const clock = fakeClock()
   const store = openStore({ file: tempStorePath().file, clock })
   let asked = null
@@ -96,24 +96,28 @@ test('autoact：autoShare 开时就算动手开关全关也把评论区交给模
   const ask = async ({ text }) => { asked = text; return reply }
   const aa = createAutoAct({ config: { autoShare: true, autoAct: false, write: false }, clock, store, ask })
   const v = { site: 'bili', videoId: bvid(1), url: 'u', title: '做饭' }
-  const comments = [{ text: '[表情包]', likes: 5 }, { text: '第一条', author: 'A', likes: 3 }, { text: '这刀工是在切菜还是在超度', author: 'B', likes: 1200 }]
+  const comments = [{ text: '[表情包]', likes: 5 }, { text: '第一条', author: 'A', likes: 3 }, { text: '这刀工是在切菜还是在超度', author: 'B', likes: 1200, cid: '7450000000000000001' }]
   const r = await aa.afterView(v, { summary: 's', comments })
-  assert.deepEqual(r.forward, { text: '这刀工是在切菜还是在超度', author: 'B', likes: 1200, why: '切菜那段配这句太损了' })
+  assert.deepEqual(r.forward, { text: '这刀工是在切菜还是在超度', author: 'B', likes: 1200, cid: '7450000000000000001', why: '切菜那段配这句太损了' })
+  assert.equal(r.share, undefined, '转了评论就不再转视频')
   assert.match(asked, /评论区/)
   assert.doesNotMatch(asked, /\[表情包\]/, '纯表情不给模型挑')
   // 编号越界：不转
   reply = reply.replace('"comment_pick":2', '"comment_pick":7')
   assert.equal((await aa.afterView({ ...v, videoId: bvid(3) }, { summary: 's', comments })).forward, undefined)
-  // 没读到评论：不问模型也不转
-  asked = null
+  // 没读到评论：照样问要不要转视频；模型说值得就转视频
+  reply = '{"share":true,"share_why":"这个切菜手法你肯定想学","comment_pick":0,"why":"好看"}'
   const r3 = await aa.afterView({ ...v, videoId: bvid(4) }, { summary: 's' })
   assert.equal(r3.forward, undefined)
-  assert.equal(asked, null)
+  assert.equal(r3.share, true)
+  assert.equal(r3.shareWhy, '这个切菜手法你肯定想学')
+  assert.doesNotMatch(asked, /评论区/)
   // autoShare 关：有评论也不转
-  reply = reply.replace('"comment_pick":7', '"comment_pick":2')
+  reply = '{"like":false,"share":true,"comment_pick":2,"comment_why":"x","why":"好笑"}'
   const aa2 = createAutoAct({ config: { autoShare: false, autoAct: true, write: true, like: true }, clock, store, ask })
   const r2 = await aa2.afterView({ ...v, videoId: bvid(2) }, { summary: 's', comments })
   assert.equal(r2.forward, undefined)
+  assert.equal(r2.share, undefined)
 })
 
 test('每轮按条数：perRun 上限放宽到 20；按时间：到点就停', async () => {
