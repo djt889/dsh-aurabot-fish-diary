@@ -418,7 +418,7 @@ test('私信页：开关、降级模板、脱敏事件，不出现私信原文',
   const d = st.dm
   const sw = Object.fromEntries(d.switches.map((s) => [s.key, s.on]))
   assert.equal(sw.dmAutoReply, false)
-  assert.equal(sw.dmAutoSendVideo, false)
+  assert.equal('dmAutoSendVideo' in sw, false, '看主人发来的视频跟着回私信走，没有单独开关')
   assert.equal(sw.fallbackEnabled, true)
   assert.equal(sw.notifyOwnerOnBlock, true)
   assert.equal(d.fallback.enabled, true)

@@ -1993,7 +1993,7 @@ test('readOwnerDm 页内弹层失败就退回跳页：弹层里找不到主人 /
   }
 })
 
-test('peekUnread.listen：装上 WS 监听；第一次装上没看到连接就刷新一次停靠页，下一次读角标跳过；设置关了或不支持就返回 null', async () => {
+test('peekUnread.listen：装上 WS 监听；第一次装上没看到连接就刷新一次停靠页，下一次读角标跳过；不支持就返回 null（一直开着，没有开关）', async () => {
   const PARK = 'https://www.douyin.com/user/self'
   const config = { douyin: true, dmAutoReply: true, douyinOwner: SEC_UID }
   const writer = createDouyinWrite({ config, clock: fakeClock() })
@@ -2013,7 +2013,6 @@ test('peekUnread.listen：装上 WS 监听；第一次装上没看到连接就�
   assert.equal(await writer.peekUnread(page), 3)
   await writer.peekUnread.listen(page)
   assert.deepEqual(st.gotos, [PARK], '只刷新一次')
-  assert.equal(await createDouyinWrite({ config: { ...config, dmListen: false } }).peekUnread.listen(page), null)
   assert.equal(await writer.peekUnread.listen({ url: () => PARK }), null)
 })
 

@@ -414,24 +414,34 @@ test('分享观后感：三个渠道卡片发出后补一条评语；评语失�
   assert.equal((await share(dy, dyVideo, 'note-dy-unknown')).status, 'unknown')
   assert.deepEqual(used.map((u) => u[0]), ['card'])
 
-  // 抖音转评论：评论卡片成功后补一句理由；卡片确定没发出去才退回整段文字；不确定就停
-  const dyComment = { ...dyVideo, comment: true, cid: '7450000000000000001', commentText: '这刀工是在超度', text: NOTE + '\n「这刀工是在超度」' }
+  // 2026-12-24 视频是主体、评论是附带：先视频卡片，再推荐理由，再顺带转评论卡片；
+  // 评论卡片确定没发出去才引用原文；评论发没发成、不确定都不改视频那条的结果，也不重复发
+  const dyComment = { ...dyVideo, comment: true, cid: '7450000000000000001', commentText: '这刀工是在超度', commentAuthor: '网友甲' }
+  shareResult = { ok: true, receipt: { id: 'share:2', at: clock.now() } }
   let cardResult = { ok: true, receipt: { id: 'cshare:1', at: clock.now() } }
   dmResult = { ok: true, receipt: { id: 'dy-2', at: clock.now() } }
   runtime.douyinWrite.shareComment = async (intent) => { used.push(['ccard', intent.payload.cid, intent.payload.commentText]); return cardResult }
   used.length = 0
   assert.equal((await share(dy, dyComment, 'cmt-ok')).status, 'done')
-  assert.deepEqual(used.map((u) => u[0]), ['ccard', 'dm'])
-  assert.deepEqual(used[0].slice(1), ['7450000000000000001', '这刀工是在超度'], 'cid 和原文过了审批单字段白名单')
+  assert.deepEqual(used.map((u) => u[0]), ['card', 'dm', 'ccard'])
   assert.equal(used[1][1], NOTE)
+  assert.deepEqual(used[2].slice(1), ['7450000000000000001', '这刀工是在超度'], 'cid 和原文过了审批单字段白名单')
   used.length = 0
   cardResult = { ok: false, definitelyNotSent: true, code: 'PLATFORM_NO_UI', message: '没找到' }
   assert.equal((await share(dy, dyComment, 'cmt-fallback')).status, 'done')
-  assert.deepEqual(used.map((u) => [u[0], u[0] === 'dm' ? u[1] : '']), [['ccard', ''], ['dm', dyComment.text]], '退回文字只发一条，不再补理由')
+  assert.deepEqual(used.map((u) => [u[0], u[0] === 'dm' ? u[1] : '']), [['card', ''], ['dm', NOTE], ['ccard', ''], ['dm', '评论区还有条好笑的：「这刀工是在超度」 @网友甲']])
+  assert.notEqual(used[3][2], used[1][2], '评论那条也用自己的幂等键')
   used.length = 0
   cardResult = { ok: false, uncertain: true, definitelyNotSent: false, code: 'UNKNOWN_SENT', message: '不确定' }
-  assert.equal((await share(dy, dyComment, 'cmt-unknown')).status, 'unknown')
-  assert.deepEqual(used.map((u) => u[0]), ['ccard'])
+  assert.equal((await share(dy, dyComment, 'cmt-unknown')).status, 'done', '视频已经发成')
+  assert.deepEqual(used.map((u) => u[0]), ['card', 'dm', 'ccard'], '评论卡片不确定就不再引用原文')
+
+  // B 站私信带评论：链接、理由、评论原文各一条，回执认链接那条
+  calls.length = 0
+  runtime.accounts.biliRequest = async (path, query, opts) => { calls.push(opts.form); return { code: 0, data: { msg_key: `mk_${calls.length}` } } }
+  const r3 = await share(bili, { ...biliVideo, comment: true, commentText: '这刀工是在超度' }, 'cmt-bili')
+  assert.equal(r3.receipt.id, 'mk_1')
+  assert.deepEqual(calls.map((f) => JSON.parse(f['msg[content]']).content), ['《小猫打哈欠》\n' + BILI_URL, NOTE, '评论区还有条好笑的：「这刀工是在超度」'])
 })
 
 test('新增执行器 dmReply / dmSendVideo：经真实 router → gateway → B 站 send_msg；成功只认 msg_key，未知/拒绝不重试', async () => {

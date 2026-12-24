@@ -258,3 +258,50 @@ test('工单：新建时顺手清掉 30 天前的终态单，进行中的单不�
   assert.equal(ids.includes(keep.id), true)
   assert.equal(ids.length, 2)
 })
+
+test('2026-12-24 B 站 / 抖音开关分开：网关和 autoact 按平台读，没有分平台键时用旧共用键；主人私信视频点赞不看 autoAct', async () => {
+  const { switchKey, derivedConfig } = await import('../lib/config/derive.mjs')
+  assert.equal(switchKey({ biliLike: false, like: true }, 'like', 'bili'), 'biliLike')
+  assert.equal(switchKey({ like: true }, 'like', 'bili'), 'like', '旧配置兜底')
+  assert.equal(switchKey({ douyinComment: true }, 'replyComment', 'douyin'), 'douyinComment', '回复评论跟评论走')
+  assert.equal(switchKey({ douyinFollow: true }, 'unfollow', 'douyin'), 'douyinFollow', '取关跟关注走')
+  assert.equal(switchKey({ biliLike: true }, 'coin', 'bili'), 'coin')
+  // 不要额外开关：看视频跟着回私信；抖音实验开关跟着抖音关注 / 评论
+  const d = derivedConfig({ dmAutoReply: true, dmAutoSendVideo: false, douyinFollow: true, follow: false, douyinComment: false, replyComment: true })
+  assert.equal(d.dmAutoSendVideo, true)
+  assert.equal(d.douyinWriteExperimentalFollow, true)
+  assert.equal(d.douyinWriteExperimentalUnfollow, true)
+  assert.equal(d.douyinWriteExperimentalReply, false)
+
+  const bili = makeWriter({ like: { ok: true, receipt: { id: 'like-b' } } })
+  const douyin = makeWriter({ like: { ok: true, receipt: { id: 'like-d' } } })
+  const env = await makeEnv({ writers: { bili, douyin } })
+  env.openAll()
+  Object.assign(env.config, { autoAct: true, biliLike: false, douyinLike: true })
+  const dyTarget = { site: 'douyin', kind: 'video', awemeId: '7300000000000000001', url: 'https://www.douyin.com/video/7300000000000000001' }
+  const rb = await env.gateway.execute(autoIntent({ idempotencyKey: 's1' }))
+  assert.equal(rb.status, 'blocked', 'B 站点赞关了')
+  assert.equal(rb.reason.code, 'WRITE_DISABLED')
+  const rd = await env.gateway.execute(autoIntent({ idempotencyKey: 's2', target: dyTarget, accountRef: { site: 'douyin' } }))
+  assert.equal(rd.status, 'done', JSON.stringify(rd.reason || {}))
+  assert.equal(bili.calls.length + douyin.calls.length, 1)
+  const caps = env.gateway.capabilitiesBySite()
+  assert.equal(caps.bili.like.supported, false)
+  assert.equal(caps.douyin.like.supported, true)
+
+  // autoAct 关：自己刷视频的点赞要审批；主人私信发来的视频点赞照样直接点
+  env.config.autoAct = false
+  const ownerDm = { kind: 'autonomy', via: 'ownerDm', platform: 'fish', reason: '主人私信发来的视频' }
+  assert.equal((await env.gateway.execute(autoIntent({ idempotencyKey: 's3', target: dyTarget, accountRef: { site: 'douyin' } }))).status, 'pending')
+  assert.equal((await env.gateway.execute(autoIntent({ idempotencyKey: 's4', target: dyTarget, accountRef: { site: 'douyin' }, origin: ownerDm }))).status, 'done')
+  assert.equal(isAutonomyIntent(autoIntent({ action: 'comment', origin: ownerDm }), 'comment', env.config), false, '只放行点赞')
+
+  // autoact：只给模型这个平台开着的动作
+  const asked = []
+  const aa = createAutoAct({ config: { autoAct: true, write: true, biliLike: false, biliFavorite: true, douyinLike: true }, clock: fakeClock(), store: openStore({ file: tempStorePath().file, clock: fakeClock() }), ask: async ({ text }) => { asked.push(text); return '{"why":"一般"}' } })
+  await aa.afterView({ site: 'bili', videoId: 'BV1xx4114111', url: 'u1', title: 't' }, { summary: 's' })
+  await aa.afterView({ site: 'douyin', videoId: '7300000000000000001', url: 'u2', title: 't' }, { summary: 's' })
+  assert.match(asked[0], /收藏/)
+  assert.doesNotMatch(asked[0], /"点赞"/)
+  assert.match(asked[1], /"点赞"/)
+})

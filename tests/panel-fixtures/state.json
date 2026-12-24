@@ -101,7 +101,6 @@
     "title": "私信与跨平台聊天",
     "switches": [
       { "key": "dmAutoReply", "label": "替你回 B 站 / 抖音私信（只回你允许过的人）", "on": false },
-      { "key": "dmAutoSendVideo", "label": "私信里看你发来的视频，再聊聊感想", "on": false },
       { "key": "fallbackEnabled", "label": "做不到时在原来的聊天里说一声，再告诉你", "on": true },
       { "key": "notifyOwnerOnBlock", "label": "号掉线、要验证码、被平台限制时私聊告诉你", "on": true },
       { "key": "reply", "label": "旧键：自动回复（W13 切换后由上面的新键接管）", "on": false }
@@ -123,7 +122,6 @@
     "recentUnavailable": false,
     "config": [
       { "key": "dmAutoReply", "label": "允许在平台私信里自动回复", "kind": "flag", "value": false },
-      { "key": "dmAutoSendVideo", "label": "私信里看你发来的视频，再聊聊感想", "kind": "flag", "value": false },
       { "key": "fallbackEnabled", "label": "写操作做不到时降级说明（默认开）", "kind": "flag", "value": true },
       { "key": "notifyOwnerOnBlock", "label": "号掉线、要验证码、被平台限制时私聊告诉你", "kind": "flag", "value": true },
       { "key": "notifyCooldownHours", "label": "同一站点同一状态的提醒冷却小时数", "kind": "number", "value": 24 }

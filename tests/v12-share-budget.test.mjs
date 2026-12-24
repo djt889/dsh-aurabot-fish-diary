@@ -44,24 +44,27 @@ function setup({ config = {}, autoact, sharecenter, biliRead, understand, clock 
   return { browse, sharecenter, clock, store, config: cfg }
 }
 
-test('自主转评论：模型挑中评论才 offer(autonomous, comment) 并直接 publish；没挑中就不转；手动刷不转；理解时要了评论池', async () => {
-  const picks = { [bvid(1)]: true, [bvid(2)]: false, [bvid(3)]: true }
-  const autoact = { afterView: spy(async (v, u) => ({ done: [], ...(picks[v.videoId] ? { forward: { text: `评论${v.title}`, author: '网友', likes: 9, why: `推荐${v.title}` } } : {}), seen: u.comments })) }
+test('自主分享：视频是主体，评论区好笑的顺带一起 offer；只挑了评论不转；手动刷不转；理解时要了评论池，弹幕交给 autoact', async () => {
+  // 1：转视频带评论；2：只挑了评论（视频不转）→ 不转；3：只转视频
+  const picks = { [bvid(1)]: { share: true, shareWhy: '推荐1', forward: { text: '评论1', author: '网友', likes: 9 } }, [bvid(2)]: { forward: { text: '评论2' } }, [bvid(3)]: { share: true, shareWhy: '推荐3' } }
+  const autoact = { afterView: spy(async (v) => ({ done: [], ...(picks[v.videoId] || {}) })) }
   const opts = []
-  const understand = { understand: async (v, o) => { opts.push(o); return { summary: `要点：${v.title}`, points: [], comments: [{ text: '好笑', likes: 1 }] } } }
+  const understand = { understand: async (v, o) => { opts.push(o); return { summary: `要点：${v.title}`, points: [], comments: [{ text: '好笑', likes: 1 }], danmaku: ['3s 哈哈哈'] } } }
   const w = setup({ autoact, understand, config: { autoShare: true } })
   const res = await w.browse.run({ site: 'bili', robotKey: 'rk', accountId: 'acc' })
   assert.equal(res.viewed, 3)
   assert.equal(w.sharecenter.offer.calls.length, 2)
-  for (const [draft] of w.sharecenter.offer.calls) {
-    assert.equal(draft.autonomous, true)
-    assert.match(draft.reason, /^推荐/)
-    assert.match(draft.comment.text, /^评论/)
-    assert.equal(draft.comment.likes, 9)
-  }
+  const [[d1], [d3]] = w.sharecenter.offer.calls
+  assert.equal(d1.autonomous, true)
+  assert.equal(d1.reason, '推荐1')
+  assert.deepEqual(d1.comment, { text: '评论1', author: '网友', likes: 9 })
+  assert.equal(d1.video.videoId, bvid(1))
+  assert.equal(d3.reason, '推荐3')
+  assert.equal(d3.comment, undefined)
   assert.equal(opts[0].comments, true)
   assert.equal(opts[0].commentPool, true)
   assert.deepEqual(autoact.afterView.calls[0][1].comments, [{ text: '好笑', likes: 1 }])
+  assert.deepEqual(autoact.afterView.calls[0][1].danmaku, ['3s 哈哈哈'])
   assert.deepEqual(w.sharecenter.publish.calls.map((c) => c[0]), ['sh_1', 'sh_1'])
   assert.equal(res.drafts, 2)
 
@@ -88,22 +91,29 @@ test('sharecenter：autonomous 草稿直接 approved（decidedBy=self），不�
   assert.equal(b.state, 'pending-owner')
 })
 
-test('autoact：autoShare 开时就算动手开关全关也让模型判断转视频还是转评论；挑中的评论带 cid 原样带回；越界编号/开关关都不转', async () => {
+test('autoact：autoShare 开时就算动手开关全关也让模型判断转不转；转视频时挑中的评论带 cid 顺带带回；只挑评论/越界编号/开关关都不转评论；弹幕给模型看', async () => {
   const clock = fakeClock()
   const store = openStore({ file: tempStorePath().file, clock })
   let asked = null
-  let reply = '{"like":false,"favorite":false,"follow":false,"comment":"","comment_pick":2,"comment_why":"切菜那段配这句太损了","why":"好笑"}'
+  let reply = '{"like":false,"favorite":false,"follow":false,"comment":"","share":true,"share_why":"切菜那段弹幕都在刷刀呢","comment_pick":2,"why":"好笑"}'
   const ask = async ({ text }) => { asked = text; return reply }
   const aa = createAutoAct({ config: { autoShare: true, autoAct: false, write: false }, clock, store, ask })
   const v = { site: 'bili', videoId: bvid(1), url: 'u', title: '做饭' }
   const comments = [{ text: '[表情包]', likes: 5 }, { text: '第一条', author: 'A', likes: 3 }, { text: '这刀工是在切菜还是在超度', author: 'B', likes: 1200, cid: '7450000000000000001' }]
-  const r = await aa.afterView(v, { summary: 's', comments })
-  assert.deepEqual(r.forward, { text: '这刀工是在切菜还是在超度', author: 'B', likes: 1200, cid: '7450000000000000001', why: '切菜那段配这句太损了' })
-  assert.equal(r.share, undefined, '转了评论就不再转视频')
+  const r = await aa.afterView(v, { summary: 's', comments, danmaku: ['12s 刀呢', '13s 哈哈哈哈'] })
+  assert.equal(r.share, true, '视频照转')
+  assert.equal(r.shareWhy, '切菜那段弹幕都在刷刀呢')
+  assert.deepEqual(r.forward, { text: '这刀工是在切菜还是在超度', author: 'B', likes: 1200, cid: '7450000000000000001' })
   assert.match(asked, /评论区/)
+  assert.match(asked, /12s 刀呢/, '弹幕进了资料')
   assert.doesNotMatch(asked, /\[表情包\]/, '纯表情不给模型挑')
+  // 只挑了评论、视频不转：评论也不转（评论只跟着视频走）
+  reply = '{"share":false,"comment_pick":2,"why":"好笑"}'
+  const r1 = await aa.afterView({ ...v, videoId: bvid(5) }, { summary: 's', comments })
+  assert.equal(r1.share, undefined)
+  assert.equal(r1.forward, undefined)
   // 编号越界：不转
-  reply = reply.replace('"comment_pick":2', '"comment_pick":7')
+  reply = '{"share":true,"comment_pick":7,"why":"好笑"}'
   assert.equal((await aa.afterView({ ...v, videoId: bvid(3) }, { summary: 's', comments })).forward, undefined)
   // 没读到评论：照样问要不要转视频；模型说值得就转视频
   reply = '{"share":true,"share_why":"这个切菜手法你肯定想学","comment_pick":0,"why":"好看"}'

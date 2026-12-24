@@ -484,11 +484,6 @@ globalThis.__FISH_MOCK__ = {
         "on": false
       },
       {
-        "key": "dmAutoSendVideo",
-        "label": "私信里看你发来的视频，再聊聊感想",
-        "on": false
-      },
-      {
         "key": "fallbackEnabled",
         "label": "做不到时在原来的聊天里说一声，再告诉你",
         "on": true
@@ -546,12 +541,6 @@ globalThis.__FISH_MOCK__ = {
       {
         "key": "dmAutoReply",
         "label": "允许在平台私信里自动回复",
-        "kind": "flag",
-        "value": false
-      },
-      {
-        "key": "dmAutoSendVideo",
-        "label": "私信里看你发来的视频，再聊聊感想",
         "kind": "flag",
         "value": false
       },
