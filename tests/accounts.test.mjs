@@ -806,6 +806,78 @@ test('withPage 正常读：资料目录按 W15 规则、launch 选项、capabili
   await store.close()
 })
 
+test('挂着听：watchWs 单独开一个 CDP 会话盯 frontier-im；大二进制帧才算信号，心跳只记时间；断开后 alive=false；跳页每小时计数', async () => {
+  const d = createFakeDouyin({ pageState: 'signedIn' })
+  const handlers = new Map()
+  const cdp = { connected: true, sends: [], detached: 0 }
+  d.page.createCDPSession = async () => ({
+    send: async (method) => { cdp.sends.push(method) },
+    on: (ev, fn) => handlers.set(ev, fn),
+    connection: () => (cdp.connected ? {} : undefined),
+    detach: async () => { cdp.detached += 1 },
+  })
+  const fire = (ev, p) => handlers.get(ev)(p)
+  const clock = fakeClock()
+  const accounts = createAccounts({ ctx: fakeCtx({ dataDir: () => tempDir() }), clock, puppeteer: d.puppeteer, navigateMs: 0 })
+  const w = await accounts.withPage('抖音', (page) => page.watchWs({ match: 'frontier-im', minBytes: 200 }))
+  assert.deepEqual(cdp.sends, ['Network.enable'])
+  assert.equal(w.alive, true)
+  assert.equal(w.open, false, '装上之前的连接看不到')
+  // 同一个浏览器会话只装一次
+  assert.equal(await accounts.withPage('抖音', (page) => page.watchWs({ match: 'frontier-im', minBytes: 200 })), w)
+  assert.equal(cdp.sends.length, 1)
+  const heard = []
+  w.on((t) => heard.push(t))
+  fire('Network.webSocketCreated', { requestId: 'other', url: 'wss://example.douyin.com/live' })
+  fire('Network.webSocketCreated', { requestId: 'im', url: 'wss://frontier-im.douyin.com/ws/v2?x=1' })
+  assert.equal(w.open, true)
+  clock.advance(1000)
+  // 2 字节心跳：只更新 lastHeartbeatAt
+  fire('Network.webSocketFrameReceived', { requestId: 'im', response: { opcode: 2, payloadData: 'AAA=' } })
+  assert.equal(w.lastHeartbeatAt, clock.now())
+  assert.equal(w.lastSignalAt, 0)
+  // 别的连接上的大帧不算
+  fire('Network.webSocketFrameReceived', { requestId: 'other', response: { opcode: 2, payloadData: 'A'.repeat(800) } })
+  // 文本大帧也不算
+  fire('Network.webSocketFrameReceived', { requestId: 'im', response: { opcode: 1, payloadData: 'A'.repeat(800) } })
+  assert.equal(w.signals, 0)
+  clock.advance(1000)
+  fire('Network.webSocketFrameReceived', { requestId: 'im', response: { opcode: 2, payloadData: 'A'.repeat(800) } })
+  assert.equal(w.signals, 1)
+  assert.equal(w.lastSignalAt, clock.now())
+  assert.deepEqual(heard, [clock.now()])
+  fire('Network.webSocketClosed', { requestId: 'im' })
+  assert.equal(w.open, false)
+  cdp.connected = false
+  assert.equal(w.alive, false, 'CDP 断开后不再算活着')
+  // 普通读写不碰这个 CDP 会话：断开后再要会重新装一个
+  cdp.connected = true
+  // 跳页计数：每次 goto 都算，一小时滑动窗口
+  const stats = await accounts.withPage('抖音', async (page) => {
+    for (let i = 0; i < 3; i++) await page.goto('https://www.douyin.com/user/self')
+    return page.navStats()
+  })
+  assert.equal(stats.count, 3)
+  assert.equal(stats.limit, 20)
+  assert.equal(stats.over, false)
+  clock.advance(3600001)
+  assert.equal(await accounts.withPage('抖音', async (page) => page.navStats().count), 0, '一小时前的不算')
+  await accounts.dispose()
+  assert.equal(cdp.detached >= 1, true, '关浏览器时把监听的 CDP 会话也断掉')
+})
+
+test('跳页到每小时上限：navStats.over=true（由调用方决定停掉主动跳页）', async () => {
+  const d = createFakeDouyin({ pageState: 'signedIn' })
+  const sessions = createBrowserSessions({ ctx: fakeCtx({ dataDir: () => tempDir() }), clock: fakeClock(), puppeteer: d.puppeteer, navigateMs: 0, navLimitPerHour: 2 })
+  const st = await sessions.withPage('抖音', async (page) => {
+    await page.goto('https://www.douyin.com/user/self')
+    await page.goto('https://www.douyin.com/user/self')
+    return page.navStats()
+  })
+  assert.deepEqual(st, { count: 2, limit: 2, over: true })
+  await sessions.dispose()
+})
+
 test('能力不足的页面：不挂载不支持的方法且 capabilities 为 false', async () => {
   const d = createFakeDouyin({ pageState: 'signedIn' })
   for (const key of ['click', '$', 'keyboard', 'type', 'createCDPSession', 'target', 'on', 'off', 'waitForSelector', 'evaluate', 'goto', 'url']) {

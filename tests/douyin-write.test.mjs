@@ -1808,7 +1808,8 @@ test('sendDm：打开主页 → 私信 → 核对聊天头 → 输入 → 回车
   const r = await writer.sendDm(DM('第一行\n第二行'))
   assert.equal(r.ok, true)
   assert.equal(r.receipt.id, '7450000000000000001')
-  assert.deepEqual(fake.st.gotos, [userUrl(SEC_UID)])
+  // 跳页打开会话，发完跳回停靠页，别停在会话页把之后的消息秒标已读
+  assert.deepEqual(fake.st.gotos, [userUrl(SEC_UID), 'https://www.douyin.com/user/self'])
   assert.deepEqual(fake.st.clicks, ['[data-fish-dm="open"]', SELECTORS.dmEditor ?? '.editor-kit-container[contenteditable="true"]'])
   assert.equal(fake.st.sent[0].text, '第一行 第二行', '换行会被抖音当成发送，先压成空格')
   assert.deepEqual(fake.st.typed, ['\n'])
@@ -1923,7 +1924,7 @@ test('readOwnerDm：只打开设置里主人的会话读文字消息，标出自
   const writer = createDouyinWrite({ platformAccounts: fakePlatformAccounts({ page: fake.page }), clock: fakeClock(), config, sleep: async () => {}, pollMs: 10, openWaitMs: 30, editorWaitMs: 30 })
   assert.equal(writer.readOwnerDm.ready(), true)
   const out = await writer.readOwnerDm(fake.page)
-  assert.deepEqual(fake.st.gotos, [userUrl(SEC_UID)], '数字 uid 打不开主页，只开 secUid')
+  assert.deepEqual(fake.st.gotos, [userUrl(SEC_UID), 'https://www.douyin.com/user/self'], '数字 uid 打不开主页，只开 secUid；读完回停靠页')
   assert.deepEqual(out.messages.map((m) => [m.messageId, m.fromSelf, m.senderId]), [['m1', false, SEC_UID], ['m2', true, SEC_UID]])
   // 实号：主人发的也标 isMyMessage=true；填了主人数字 uid 就按 sender 判断
   const real = fakeDmPage()
@@ -1936,6 +1937,84 @@ test('readOwnerDm：只打开设置里主人的会话读文字消息，标出自
   for (const c of [{ ...config, dmAutoReply: false }, { ...config, douyin: false }, { ...config, douyinOwner: '880001' }]) {
     assert.equal(createDouyinWrite({ config: c }).readOwnerDm.ready(), false)
   }
+})
+
+/** 停在停靠页的假页面：带顶栏私信入口，弹层里有（或没有）主人那一行。 */
+function fakeParkedPage(opt = {}) {
+  const PARK = 'https://www.douyin.com/user/self'
+  const st = { url: PARK, gotos: [], clicks: [], panel: false, chat: false, sent: opt.sent || [] }
+  const page = {
+    url: () => st.url,
+    goto: async (u) => { st.gotos.push(u); st.url = u; st.panel = false; st.chat = false },
+    click: async (sel) => {
+      st.clicks.push(sel)
+      if (sel === '[data-e2e="im-entry"]') { st.panel = !st.panel; if (!st.panel && !opt.editorSticks) st.chat = false }
+      if (sel === '[data-fish-im="row"]') st.chat = true
+      if (sel === '[data-fish-dm="open"]') st.chat = true
+    },
+    evaluate: async (script) => {
+      const s = String(script)
+      if (s.includes('data-fish-im')) return st.panel && opt.row !== false ? '测试主人' : ''
+      if (s.startsWith('!!document')) return st.chat
+      if (s.includes('im-entry')) return 0
+      if (s.includes('data-fish-dm')) return true
+      if (s.includes('ChatHeaderuser')) return { ready: st.chat, head: opt.head ?? '测试主人', title: '测试主人的抖音 - 抖音' }
+      if (s.includes('__reactFiber')) return st.chat ? st.sent : []
+      return ''
+    },
+  }
+  return { page, st }
+}
+
+test('readOwnerDm 页内弹层：停在停靠页时点顶栏私信入口、按 sec_uid 认出主人那一行，读完关弹层，一次都不跳页', async () => {
+  const config = { douyin: true, dmAutoReply: true, douyinOwner: SEC_UID }
+  const fake = fakeParkedPage({ sent: [{ id: 'm1', mine: false, text: '在吗', at: 1 }] })
+  const writer = createDouyinWrite({ config, clock: fakeClock(), sleep: async () => {}, pollMs: 10, openWaitMs: 30, editorWaitMs: 30 })
+  const out = await writer.readOwnerDm(fake.page)
+  assert.deepEqual(out.messages.map((m) => m.messageId), ['m1'])
+  assert.deepEqual(fake.st.gotos, [], '页内读完不跳页')
+  assert.deepEqual(fake.st.clicks, ['[data-e2e="im-entry"]', '[data-fish-im="row"]', '[data-e2e="im-entry"]'])
+  // 关弹层后编辑器还在（会把之后的消息秒标已读）：跳回停靠页
+  const sticky = fakeParkedPage({ editorSticks: true, sent: [{ id: 'm1', mine: false, text: '在吗', at: 1 }] })
+  await writer.readOwnerDm(sticky.page)
+  assert.deepEqual(sticky.st.gotos, ['https://www.douyin.com/user/self'])
+})
+
+test('readOwnerDm 页内弹层失败就退回跳页：弹层里找不到主人 / 聊天头对不上，都改走主页 → 私信，读完回停靠页', async () => {
+  const config = { douyin: true, dmAutoReply: true, douyinOwner: SEC_UID }
+  const writer = createDouyinWrite({ config, clock: fakeClock(), sleep: async () => {}, pollMs: 10, openWaitMs: 30, editorWaitMs: 30 })
+  for (const opt of [{ row: false }, { head: '别人' }]) {
+    const fake = fakeParkedPage({ ...opt, sent: [{ id: 'm1', mine: false, text: '在吗', at: 1 }] })
+    const out = await writer.readOwnerDm(fake.page)
+    assert.deepEqual(fake.st.gotos, [userUrl(SEC_UID), 'https://www.douyin.com/user/self'], JSON.stringify(opt))
+    assert.equal(fake.st.clicks.filter((c) => c === '[data-e2e="im-entry"]').length, 2, '弹层打开过就要关掉')
+    // 聊天头对不上时跳页那条路也核对不过，一条都不读；找不到行时跳页能读到
+    assert.equal(out.messages.length, opt.head ? 0 : 1, JSON.stringify(opt))
+  }
+})
+
+test('peekUnread.listen：装上 WS 监听；第一次装上没看到连接就刷新一次停靠页，下一次读角标跳过；设置关了或不支持就返回 null', async () => {
+  const PARK = 'https://www.douyin.com/user/self'
+  const config = { douyin: true, dmAutoReply: true, douyinOwner: SEC_UID }
+  const writer = createDouyinWrite({ config, clock: fakeClock() })
+  const watch = { alive: true, open: false, openedAt: 0, lastSignalAt: 0 }
+  const asked = []
+  const st = { gotos: [] }
+  const page = {
+    url: () => PARK,
+    goto: async (u) => { st.gotos.push(u) },
+    evaluate: async () => 3,
+    watchWs: async (o) => { asked.push(o); return watch },
+  }
+  assert.equal(await writer.peekUnread.listen(page), watch)
+  assert.deepEqual(asked, [{ match: 'frontier-im', minBytes: 200 }])
+  assert.deepEqual(st.gotos, [PARK], '装上前已连好的 WS 看不到，刷新一次让页面重连')
+  assert.equal(await writer.peekUnread(page), -2, '刚刷新，角标还没渲染')
+  assert.equal(await writer.peekUnread(page), 3)
+  await writer.peekUnread.listen(page)
+  assert.deepEqual(st.gotos, [PARK], '只刷新一次')
+  assert.equal(await createDouyinWrite({ config: { ...config, dmListen: false } }).peekUnread.listen(page), null)
+  assert.equal(await writer.peekUnread.listen({ url: () => PARK }), null)
 })
 
 test('peekUnread：不在停靠页先跳回去并返回 -2（角标没渲染，不读）；停靠页上才读角标；没有私信入口返回 -1', async () => {
