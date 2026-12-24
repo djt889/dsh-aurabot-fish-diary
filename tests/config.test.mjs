@@ -53,7 +53,7 @@ test('配置 schema：键唯一、默认值安全', () => {
     assert.ok(config.defaults.fallbackTemplates.every((tpl) => tpl.includes(holder)), `每条默认模板都应含 ${holder}`)
   }
   assert.ok(config.defaults.fallbackTemplates.some((tpl) => tpl.includes('{reason}')), '至少部分默认模板带 {reason}')
-  assert.equal(Object.keys(owners).length, 87, '配置键总数 87（80 + 每轮按条数/按时间 2 项 + 活跃度/群友档位 2 项 + 分平台转发 QQ 2 项 + 私信表情自动收藏 1 项）')
+  assert.equal(Object.keys(owners).length, 88, '配置键总数 88（80 + 每轮按条数/按时间 2 项 + 活跃度/群友档位 2 项 + 分平台转发 QQ 2 项 + 私信表情自动收藏 1 项 + 私信连发合并等待 1 项）')
   assert.deepEqual(config.defaults.shareChannels, ['QQ', 'B站私信', '抖音私信'], '旧键保留默认值，已不起作用')
   assert.equal(config.defaults.douyinOwner, '')
 })

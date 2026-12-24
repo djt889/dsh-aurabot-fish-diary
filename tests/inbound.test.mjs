@@ -33,7 +33,8 @@ function makeInbound(opts = {}) {
   const bus = opts.bus || createFakeBus()
   const inbound = createInbound({
     ctx: opts.ctx,
-    config: opts.config || {},
+    // 这些用例测读取与去重，不测合并等待：默认来一条处理一条（合并见 inbound-batch.test.mjs）
+    config: { dmBatchQuietSeconds: 0, ...(opts.config || {}) },
     store: 'store' in opts ? opts.store : createFakeStore(),
     clock: opts.clock || { now: () => 5000 },
     responder,
