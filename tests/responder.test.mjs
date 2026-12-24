@@ -1157,4 +1157,13 @@ test('主人发抖音视频：像朋友一样先反应再点评；模型说喜�
   const o5 = await w5.responder.handle(douyinDm(`看看 ${DY_URL}`))
   assert.equal(o5.text, '看完啦 好好笑')
   assert.deepEqual(w5.gateway.calls.map((c) => c.action), ['dmReply'])
+
+  // 先甩评论再说话由模型自己定（comment_first）；评论只转一次，点赞仍在回话之后
+  reply = '{"reply":"你看这条评论 笑死","like":true,"comment_pick":2,"comment_first":true}'
+  cardResult = { ok: false, definitelyNotSent: true }
+  const w6 = makeWorld({ config: cfg, ask, douyinWrite, understand })
+  const o6 = await w6.responder.handle(douyinDm(`看看 ${DY_URL}`))
+  assert.deepEqual(w6.gateway.calls.map((c) => [c.action, c.payload?.text ?? '']), [['dmReply', '「这刀工是在超度」 @网友B'], ['dmReply', '你看这条评论 笑死'], ['like', '']])
+  assert.deepEqual(o6.reacted, [{ action: 'forward', ok: true }, { action: 'like', ok: true }])
+  assert.match(asked.at(-1).system, /comment_first/)
 })

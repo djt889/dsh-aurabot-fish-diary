@@ -95,16 +95,19 @@ test('autoact：autoShare 开时就算动手开关全关也让模型判断转不
   const clock = fakeClock()
   const store = openStore({ file: tempStorePath().file, clock })
   let asked = null
-  let reply = '{"like":false,"favorite":false,"follow":false,"comment":"","share":true,"share_why":"切菜那段弹幕都在刷刀呢","comment_pick":2,"why":"好笑"}'
-  const ask = async ({ text }) => { asked = text; return reply }
+  let system = ''
+  let reply = '{"like":false,"favorite":false,"follow":false,"comment":"","share":true,"share_why":"切菜那段弹幕都在刷刀呢","comment_pick":2,"order":["comment","video","bad","comment"],"why":"好笑"}'
+  const ask = async (a) => { asked = a.text; system = a.system; return reply }
   const aa = createAutoAct({ config: { autoShare: true, autoAct: false, write: false }, clock, store, ask })
   const v = { site: 'bili', videoId: bvid(1), url: 'u', title: '做饭' }
   const comments = [{ text: '[表情包]', likes: 5 }, { text: '第一条', author: 'A', likes: 3 }, { text: '这刀工是在切菜还是在超度', author: 'B', likes: 1200, cid: '7450000000000000001' }]
   const r = await aa.afterView(v, { summary: 's', comments, danmaku: ['12s 刀呢', '13s 哈哈哈哈'] })
   assert.equal(r.share, true, '视频照转')
   assert.equal(r.shareWhy, '切菜那段弹幕都在刷刀呢')
+  assert.deepEqual(r.order, ['comment', 'video'], '先后由模型排，丢掉不认识的和重复的')
   assert.deepEqual(r.forward, { text: '这刀工是在切菜还是在超度', author: 'B', likes: 1200, cid: '7450000000000000001' })
   assert.match(asked, /评论区/)
+  assert.match(system, /order/, '提示词里让它自己排先后')
   assert.match(asked, /12s 刀呢/, '弹幕进了资料')
   assert.doesNotMatch(asked, /\[表情包\]/, '纯表情不给模型挑')
   // 只挑了评论、视频不转：评论也不转（评论只跟着视频走）

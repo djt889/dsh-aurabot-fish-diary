@@ -80,7 +80,7 @@ test('理解：弹幕读失败只记原因，不影响总结', async () => {
   assert.ok(r.missing.some((m) => m.startsWith('danmaku:error:')))
 })
 
-test('分享中心：带着评论时也是先转视频（理由是推荐视频的话）；评论原文、作者、cid 交给执行器顺带发', async () => {
+test('分享中心：视频那条只放视频；那句话、评论原文、作者、cid 和大肥鱼排的先后（order）交给执行器', async () => {
   const clock = fakeClock()
   const store = openStore({ file: tempStorePath().file, clock })
   const intents = []
@@ -90,6 +90,7 @@ test('分享中心：带着评论时也是先转视频（理由是推荐视频�
     ownerId: '10001', scopeKey: 'k', reason: '切菜那段配这句太损了', allowed: true, propose: true, silent: false, autonomous: true,
     video: { site: 'bili', videoId: bvid(1), url: `https://www.bilibili.com/video/${bvid(1)}`, title: '切菜教学' },
     comment: { text: '这刀工是在切菜还是在超度', author: '网友B', likes: 1200, cid: '7450000000000000001' },
+    order: ['comment', 'video', 'x'],
   })
   assert.equal(a.state, 'approved')
   await sc.publish(a.id)
@@ -102,6 +103,7 @@ test('分享中心：带着评论时也是先转视频（理由是推荐视频�
   assert.equal(p.reason, '切菜那段配这句太损了')
   assert.match(p.text, /切菜教学/, '主消息是视频')
   assert.doesNotMatch(p.text, /超度/, '评论不塞进视频那条')
+  assert.deepEqual(p.order, ['comment', 'video'], 'order 过了审批单字段白名单')
 })
 
 test('理解：抖音读评论时顺带读弹幕（传时长毫秒），弹幕进资料；评论池保留 cid 供转评论卡片', async () => {

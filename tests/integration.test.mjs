@@ -429,19 +429,30 @@ test('分享观后感：三个渠道卡片发出后补一条评语；评语失�
   used.length = 0
   cardResult = { ok: false, definitelyNotSent: true, code: 'PLATFORM_NO_UI', message: '没找到' }
   assert.equal((await share(dy, dyComment, 'cmt-fallback')).status, 'done')
-  assert.deepEqual(used.map((u) => [u[0], u[0] === 'dm' ? u[1] : '']), [['card', ''], ['dm', NOTE], ['ccard', ''], ['dm', '评论区还有条好笑的：「这刀工是在超度」 @网友甲']])
+  assert.deepEqual(used.map((u) => [u[0], u[0] === 'dm' ? u[1] : '']), [['card', ''], ['dm', NOTE], ['ccard', ''], ['dm', '「这刀工是在超度」 @网友甲']])
   assert.notEqual(used[3][2], used[1][2], '评论那条也用自己的幂等键')
   used.length = 0
   cardResult = { ok: false, uncertain: true, definitelyNotSent: false, code: 'UNKNOWN_SENT', message: '不确定' }
   assert.equal((await share(dy, dyComment, 'cmt-unknown')).status, 'done', '视频已经发成')
   assert.deepEqual(used.map((u) => u[0]), ['card', 'dm', 'ccard'], '评论卡片不确定就不再引用原文')
 
+  // 先后由大肥鱼自己排（order）：先甩评论、再说话、最后视频；视频没发成排在它后面的不发，前面已发的不撤
+  cardResult = { ok: true, receipt: { id: 'cshare:2', at: clock.now() } }
+  used.length = 0
+  assert.equal((await share(dy, { ...dyComment, order: ['comment', 'why', 'video'] }, 'cmt-order')).status, 'done')
+  assert.deepEqual(used.map((u) => u[0]), ['ccard', 'dm', 'card'])
+  used.length = 0
+  shareResult = { ok: false, uncertain: true, definitelyNotSent: false, code: 'UNKNOWN_SENT', message: '不确定' }
+  assert.equal((await share(dy, { ...dyComment, order: ['why', 'video', 'comment'] }, 'cmt-order-unknown')).status, 'unknown')
+  assert.deepEqual(used.map((u) => u[0]), ['dm', 'card'])
+  shareResult = { ok: true, receipt: { id: 'share:3', at: clock.now() } }
+
   // B 站私信带评论：链接、理由、评论原文各一条，回执认链接那条
   calls.length = 0
   runtime.accounts.biliRequest = async (path, query, opts) => { calls.push(opts.form); return { code: 0, data: { msg_key: `mk_${calls.length}` } } }
-  const r3 = await share(bili, { ...biliVideo, comment: true, commentText: '这刀工是在超度' }, 'cmt-bili')
-  assert.equal(r3.receipt.id, 'mk_1')
-  assert.deepEqual(calls.map((f) => JSON.parse(f['msg[content]']).content), ['《小猫打哈欠》\n' + BILI_URL, NOTE, '评论区还有条好笑的：「这刀工是在超度」'])
+  const r3 = await share(bili, { ...biliVideo, comment: true, commentText: '这刀工是在超度', order: ['why', 'video'] }, 'cmt-bili')
+  assert.equal(r3.receipt.id, 'mk_2', '回执认视频那条')
+  assert.deepEqual(calls.map((f) => JSON.parse(f['msg[content]']).content), [NOTE, '《小猫打哈欠》\n' + BILI_URL, '「这刀工是在超度」'], '没排到的评论补在最后')
 })
 
 test('新增执行器 dmReply / dmSendVideo：经真实 router → gateway → B 站 send_msg；成功只认 msg_key，未知/拒绝不重试', async () => {
