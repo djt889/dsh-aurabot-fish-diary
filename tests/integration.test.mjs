@@ -414,37 +414,40 @@ test('分享观后感：三个渠道卡片发出后补一条评语；评语失�
   assert.equal((await share(dy, dyVideo, 'note-dy-unknown')).status, 'unknown')
   assert.deepEqual(used.map((u) => u[0]), ['card'])
 
-  // 2026-12-24 视频是主体、评论是附带：先视频卡片，再推荐理由，再顺带转评论卡片；
-  // 评论卡片确定没发出去才引用原文；评论发没发成、不确定都不改视频那条的结果，也不重复发
+  // 2026-12-24 抖音评论卡片里带着视频：转评论就只发评论卡片，不再发视频卡片；
+  // 评论卡片确定没发出去才发视频卡片再引用原文；评论卡片不确定就当主消息不确定，不补发
   const dyComment = { ...dyVideo, comment: true, cid: '7450000000000000001', commentText: '这刀工是在超度', commentAuthor: '网友甲' }
   shareResult = { ok: true, receipt: { id: 'share:2', at: clock.now() } }
   let cardResult = { ok: true, receipt: { id: 'cshare:1', at: clock.now() } }
   dmResult = { ok: true, receipt: { id: 'dy-2', at: clock.now() } }
   runtime.douyinWrite.shareComment = async (intent) => { used.push(['ccard', intent.payload.cid, intent.payload.commentText]); return cardResult }
   used.length = 0
-  assert.equal((await share(dy, dyComment, 'cmt-ok')).status, 'done')
-  assert.deepEqual(used.map((u) => u[0]), ['card', 'dm', 'ccard'])
+  const r0 = await share(dy, dyComment, 'cmt-ok')
+  assert.equal(r0.status, 'done')
+  assert.deepEqual(used.map((u) => u[0]), ['ccard', 'dm'], '评论卡片带着视频，不再发视频卡片')
+  assert.equal(r0.receipt.id, 'cshare:1')
   assert.equal(used[1][1], NOTE)
-  assert.deepEqual(used[2].slice(1), ['7450000000000000001', '这刀工是在超度'], 'cid 和原文过了审批单字段白名单')
+  assert.deepEqual(used[0].slice(1), ['7450000000000000001', '这刀工是在超度'], 'cid 和原文过了审批单字段白名单')
   used.length = 0
   cardResult = { ok: false, definitelyNotSent: true, code: 'PLATFORM_NO_UI', message: '没找到' }
   assert.equal((await share(dy, dyComment, 'cmt-fallback')).status, 'done')
-  assert.deepEqual(used.map((u) => [u[0], u[0] === 'dm' ? u[1] : '']), [['card', ''], ['dm', NOTE], ['ccard', ''], ['dm', '「这刀工是在超度」 @网友甲']])
-  assert.notEqual(used[3][2], used[1][2], '评论那条也用自己的幂等键')
+  assert.deepEqual(used.map((u) => [u[0], u[0] === 'dm' ? u[1] : '']), [['ccard', ''], ['card', ''], ['dm', '「这刀工是在超度」 @网友甲'], ['dm', NOTE]])
+  assert.notEqual(used[2][2], used[3][2], '评论那条也用自己的幂等键')
   used.length = 0
   cardResult = { ok: false, uncertain: true, definitelyNotSent: false, code: 'UNKNOWN_SENT', message: '不确定' }
-  assert.equal((await share(dy, dyComment, 'cmt-unknown')).status, 'done', '视频已经发成')
-  assert.deepEqual(used.map((u) => u[0]), ['card', 'dm', 'ccard'], '评论卡片不确定就不再引用原文')
+  assert.equal((await share(dy, dyComment, 'cmt-unknown')).status, 'unknown', '评论卡片就是主消息')
+  assert.deepEqual(used.map((u) => u[0]), ['ccard'], '不确定就不再发视频、不补话')
 
-  // 先后由大肥鱼自己排（order）：先甩评论、再说话、最后视频；视频没发成排在它后面的不发，前面已发的不撤
+  // 先后由大肥鱼自己排（order）：先说话再甩评论卡片；评论卡片发不了、视频卡片又不确定：排在后面的不发，前面已发的不撤
   cardResult = { ok: true, receipt: { id: 'cshare:2', at: clock.now() } }
   used.length = 0
-  assert.equal((await share(dy, { ...dyComment, order: ['comment', 'why', 'video'] }, 'cmt-order')).status, 'done')
-  assert.deepEqual(used.map((u) => u[0]), ['ccard', 'dm', 'card'])
+  assert.equal((await share(dy, { ...dyComment, order: ['why', 'comment'] }, 'cmt-order')).status, 'done')
+  assert.deepEqual(used.map((u) => u[0]), ['dm', 'ccard'])
   used.length = 0
+  cardResult = { ok: false, definitelyNotSent: true, code: 'PLATFORM_NO_UI', message: '没找到' }
   shareResult = { ok: false, uncertain: true, definitelyNotSent: false, code: 'UNKNOWN_SENT', message: '不确定' }
-  assert.equal((await share(dy, { ...dyComment, order: ['why', 'video', 'comment'] }, 'cmt-order-unknown')).status, 'unknown')
-  assert.deepEqual(used.map((u) => u[0]), ['dm', 'card'])
+  assert.equal((await share(dy, { ...dyComment, order: ['why', 'comment', 'video'] }, 'cmt-order-unknown')).status, 'unknown')
+  assert.deepEqual(used.map((u) => u[0]), ['dm', 'ccard', 'card'])
   shareResult = { ok: true, receipt: { id: 'share:3', at: clock.now() } }
 
   // B 站私信带评论：链接、理由、评论原文各一条，回执认链接那条
