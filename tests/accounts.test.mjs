@@ -1143,6 +1143,35 @@ test('verify / restricted：阻塞类型、重试冷却与错误码', async () =
   await a2.dispose()
 })
 
+test('验证框一闪而过：等一会儿再看已经好了 → 不报验证、不暂停，读取照常完成', async () => {
+  const clock = fakeClock()
+  const d = createFakeDouyin({ pageState: 'verify' })
+  const bus = createBus()
+  const events = []
+  bus.on('account.blocked', (p) => events.push(p))
+  const waits = []
+  const accounts = createAccounts({
+    ctx: fakeCtx({ dataDir: () => tempDir() }),
+    clock,
+    bus,
+    puppeteer: d.puppeteer,
+    navigateMs: 0,
+    verifyRecheckMs: 12000,
+    delay: async (ms) => {
+      waits.push(ms)
+      clock.advance(ms)
+      if (ms === 12000) d.ps.pageState = 'signedIn'
+    },
+  })
+  const blocked = []
+  assert.equal(await accounts.withPage('抖音', async (page) => page.evaluate('PING'), undefined, (s) => blocked.push(s)), 'pong')
+  assert.ok(waits.includes(12000), '先等了一会儿再复看')
+  assert.deepEqual(blocked, [])
+  assert.equal(events.length, 0)
+  assert.notEqual(accounts.status('douyin').state, 'verify')
+  await accounts.dispose()
+})
+
 test('read 抛错但页面已掉登录：guard 成 AccountRequired 并通知 onBlocked', async () => {
   const d = createFakeDouyin({ pageState: 'login' })
   const clock = fakeClock()

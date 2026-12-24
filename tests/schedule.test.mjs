@@ -25,6 +25,7 @@ function setup({ config = {}, bots } = {}) {
     store,
     clock,
     bots: typeof bots === 'function' ? bots : () => bots || [],
+    ask: config.ask,
   })
   return { clock, tmp, store, schedule }
 }
@@ -356,4 +357,32 @@ test('day rollover in claim: 前一天 claim 不阻塞次日同名窗口', async
   const day2 = schedule.plan(clock.now()).find((s) => s.site === 'bili' && s.window === 'morning')
   assert.notEqual(day2.windowKey, day1.windowKey)
   assert.equal((await schedule.claim({ ...day2, robotKey })).claimed, true)
+})
+
+test('她自己决定（browseEveryHours=-1）：说想刷就跑、说不想就不跑、同一小时只问一次、满 6 轮不再问', async () => {
+  const answers = []
+  const asks = []
+  const ask = async (a) => { asks.push(a); return answers.shift() ?? '' }
+  const { schedule } = setup({ config: { autoBrowse: true, browseEveryHours: -1, ask }, bots: [ROBOT_A] })
+  const run = async () => ({ viewed: 1 })
+  const at = (h, mi = 5) => bj(2026, 12, 19, h, mi)
+
+  answers.push('{"go":false,"why":"刚睡醒，先发会儿呆"}')
+  assert.equal((await schedule.tick(at(9), run)).reason, 'SELF_NOT_NOW')
+  assert.equal((await schedule.tick(at(9, 30), run)).ran, 0, '同一小时说过不想，不再问')
+  assert.equal(asks.length, 1)
+  assert.ok(asks[0].maxTokens >= 512)
+
+  answers.push('```json\n{"go":true,"why":"有点无聊"}\n```')
+  assert.equal((await schedule.tick(at(10), run)).ran, 2, '想刷：两站各跑一次')
+  assert.equal((await schedule.tick(at(10, 40), run)).ran, 0, '这小时跑过了，不再问')
+  assert.equal(asks.length, 2)
+
+  answers.push('听不懂的回答')
+  assert.equal((await schedule.tick(at(11), run)).ran, 0, '解析不了就当不刷')
+
+  for (let h = 12; h < 17; h++) { answers.push('{"go":true}'); await schedule.tick(at(h), run) }
+  const before = asks.length
+  assert.equal((await schedule.tick(at(18), run)).ran, 0, '满 6 轮')
+  assert.equal(asks.length, before, '满了就不再问模型')
 })

@@ -1782,7 +1782,8 @@ function fakeDmPage(opt = {}) {
       const s = String(script)
       if (s.includes('data-fish-dm')) return opt.noButton ? false : true
       if (s.includes('ChatHeaderuser')) return { ready: true, head: opt.head ?? '测试主人', title: '测试主人的抖音 - 抖音' }
-      if (s.includes('__reactFiber')) return st.sent
+      // pending：前几轮只有本地回显（脚本把 serverId -1 记成空 id）
+      if (s.includes('__reactFiber')) return st.sent.length && opt.pending > 0 && opt.pending-- ? st.sent.map((m) => ({ ...m, id: '' })) : st.sent
       if (s.includes('execCommand')) { st.editor = ''; return true }
       return st.editor + '\u200b'
     },
@@ -1847,6 +1848,21 @@ test('sendDm：发错人 / 没私信按钮 / 输入对不上 → 确定没发、
   // 只有数字 uid 打不开主页
   const r5 = await makeDmWriter().writer.sendDm(DM('hi', { target: { platform: 'douyin', kind: 'dm', chatId: '880001' }, idempotencyKey: 'dm-k5' }))
   assert.equal(r5.definitelyNotSent, true)
+})
+
+test('sendDm：回显先没有 serverId（还在发），过几轮才拿到 id → 等到真 id 才算成功，只按一次回车', async () => {
+  const opt = { pending: 2 }
+  const { writer, fake } = makeDmWriter(opt)
+  const r = await writer.sendDm(DM('慢一点的回显', { idempotencyKey: 'slow-echo' }))
+  assert.equal(r.ok, true)
+  assert.equal(r.receipt.id, '7450000000000000001')
+  assert.equal(opt.pending, 0, '两轮没 id 的回显都等过去了')
+  assert.deepEqual(fake.st.typed, ['\n'])
+  // 一直只有回显：照以前的口径算发出（回执 -1），不报结果不明
+  const stuck = makeDmWriter({ pending: 1e9 })
+  const r2 = await stuck.writer.sendDm(DM('一直没回 id', { idempotencyKey: 'stuck-echo' }))
+  assert.equal(r2.ok, true)
+  assert.equal(r2.receipt.id, '-1')
 })
 
 /* ───────────── 分享卡片（视频页分享面板） ───────────── */
