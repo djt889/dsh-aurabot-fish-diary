@@ -238,7 +238,7 @@
     if (old && old.parentNode) old.parentNode.removeChild(old)
     var lg = ui.login
     if (!lg) return
-    var label = lg.site === 'douyin' ? '抖音' : 'B 站'
+    var label = lg.site === 'douyin' ? '抖音' : lg.site === 'biliapp' ? 'B 站 App ' : 'B 站'
     var box = el('div', { id: 'login-box', class: 'confirm-box login-box', role: 'dialog', 'aria-label': label + '登录' })
     box.appendChild(el('p', { class: 'confirm-text' }, label + '登录'))
     if (lg.qr && /^data:image\/png;base64,/.test(lg.qr)) {
@@ -307,7 +307,7 @@
 
   function startLogin(site) {
     stopLoginTimer()
-    if (site !== 'bili' && site !== 'douyin') return
+    if (site !== 'bili' && site !== 'douyin' && site !== 'biliapp') return
     if (ui.mode !== 'live' || !sameOriginPath(ui.apiBase) || typeof globalThis.fetch !== 'function') {
       setMessage('info', '演示数据：登录按钮不会真的打开登录。接入宿主面板后才可用。')
       render()

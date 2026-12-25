@@ -1,6 +1,6 @@
 {
   "name": "@djt889/fish-diary",
-  "version": "0.4.1",
+  "version": "0.5.0",
   "description": "鱼游记：让 AuraBot 机器人在 B 站与抖音刷视频、看懂内容、写日记、按你的许可互动，并隔离主人、群友与陌生人的记忆。",
   "type": "module",
   "main": "index.mjs",

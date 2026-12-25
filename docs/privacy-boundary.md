@@ -1,6 +1,6 @@
 # 隐私边界（fish-diary-v1）
 
-本文说明本项目「出口脱敏」能保证什么、明确不保证什么，以及防线放在哪里。脱敏唯一实现是 `lib/notify/redact.mjs`；所有对外/展示/落盘出口（notify、panel、audit、memory、jobs 公开视图、store 写盘、总线事件、工具输出兜底）都复用它，`lib/jobs/index.mjs` 的 `exec` 白名单是唯一的原文豁免。fix11 起另有一层**已知凭据精确值兜底**（A 层：`registerSecretValue` / `clearSecretValues`，B 站凭据在 `lib/accounts/bili-web.mjs` 登记）。
+本文说明本项目「出口脱敏」能保证什么、明确不保证什么，以及防线放在哪里。脱敏唯一实现是 `lib/notify/redact.mjs`；所有对外/展示/落盘出口（notify、panel、audit、memory、jobs 公开视图、store 写盘、总线事件、工具输出兜底）都复用它，`lib/jobs/index.mjs` 的 `exec` 白名单是唯一的原文豁免。fix11 起另有一层**已知凭据精确值兜底**（A 层：`registerSecretValue` / `clearSecretValues`，B 站凭据在 `lib/accounts/bili-web.mjs` 登记，B 站 App 的 access_key / refresh_token 在 `lib/accounts/bili-app.mjs` 读写 bili-app.json 时登记）。
 
 ## 一、威胁模型
 

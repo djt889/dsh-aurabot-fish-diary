@@ -1170,6 +1170,17 @@ test('主人发抖音视频：像朋友一样先反应再点评；模型说喜�
   assert.deepEqual(w6.gateway.calls.map((c) => [c.action, c.payload?.text ?? '']), [['dmReply', '你看这条评论 笑死'], ['like', '']])
   assert.deepEqual(o6.reacted, [{ action: 'forward', ok: false }, { action: 'like', ok: true }])
   assert.match(asked.at(-1).system, /comment_first/)
+  assert.match(asked.at(-1).system, /卡片自己会说话/, '转了评论那句话只是反应，不复述')
+
+  // 只甩评论卡片、什么都不说：不发文字，评论照转，赞照点
+  reply = '{"reply":"","like":true,"comment_pick":2}'
+  cardResult = { ok: true, receipt: { id: 'cshare:2' } }
+  shared.length = 0
+  const w7 = makeWorld({ config: cfg, ask, douyinWrite, understand })
+  const o7 = await w7.responder.handle(douyinDm(`看看 ${DY_URL}`))
+  assert.deepEqual(w7.gateway.calls.map((c) => c.action), ['like'], '不发文字')
+  assert.equal(shared.length, 1)
+  assert.deepEqual(o7.reacted, [{ action: 'like', ok: true }, { action: 'forward', ok: true }])
 })
 
 test('私信回复接人格卡：system 用框架人格正文 + 私信场景；最近几轮放进 history；||| 拆成几条发，[沉默] 不回', async () => {

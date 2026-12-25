@@ -108,7 +108,9 @@ test('autoact：autoShare 开时就算动手开关全关也让模型判断转不
   assert.deepEqual(r.forward, { text: '这刀工是在切菜还是在超度', author: 'B', likes: 1200, cid: '7450000000000000001' })
   assert.match(asked, /评论区/)
   assert.match(system, /order/, '提示词里让它自己排先后')
-  assert.match(system, /不想转就填 0/, '转不转评论它自己定')
+  assert.match(system, /弹幕、评论区三样都看了/, '画面、弹幕、评论三样都看')
+  assert.match(system, /大多数时候留空什么都不说/, '转了评论那句话可以不说')
+  assert.match(system, /不要说「在抖音看到」/, '不交代来源')
   assert.match(asked, /12s 刀呢/, '弹幕进了资料')
   assert.doesNotMatch(asked, /\[表情包\]/, '纯表情不给模型挑')
   assert.match(system, /B 站转不了评论/)
@@ -120,6 +122,11 @@ test('autoact：autoShare 开时就算动手开关全关也让模型判断转不
   assert.equal(r0.share, true)
   assert.equal(r0.forward, undefined)
   assert.equal(r0.shareWhy, '')
+  // 转评论、那句话留空：什么都不说，不拿内部的 why 顶上
+  reply = '{"share":true,"share_why":"","comment_pick":2,"why":"这条评论太好笑了"}'
+  const rq = await aa.afterView({ ...v, videoId: bvid(8) }, { summary: 's', comments })
+  assert.equal(rq.forward.cid, '7450000000000000001')
+  assert.equal(rq.shareWhy, '', '留空就不说话')
   // 只挑了评论、视频不转：评论也不转（评论只跟着视频走）
   reply = '{"share":false,"comment_pick":2,"why":"好笑"}'
   const r1 = await aa.afterView({ ...v, videoId: bvid(5) }, { summary: 's', comments })
