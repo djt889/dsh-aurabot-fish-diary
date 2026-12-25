@@ -57,6 +57,13 @@ function fakeDouyin(opt = {}) {
     editorText: opt.editorText ?? '',
     sendFound: opt.sendFound ?? true,
     reply: { found: true, reason: '', selector: '[data-fish-w="reply"]', ...(opt.reply || {}) },
+    noticeEntry: opt.noticeEntry ?? true,
+    noticeRow: opt.noticeRow ?? true,
+    atNames: opt.atNames ?? [],
+    lastAt: '',
+    mentions: [],
+    replyLost: opt.replyLost ?? false,
+    boxOnly: opt.boxOnly ?? false,
     follow: { found: true, state: 'no', selector: SELECTORS.followBtn[0], ...(opt.follow || {}) },
     timeouts: { digg: false, collect: false, publish: false, follow: false, ...(opt.timeouts || {}) },
     noFlip: { digg: false, collect: false, follow: false, ...(opt.noFlip || {}) },
@@ -149,6 +156,7 @@ function fakeDouyin(opt = {}) {
               editorText: st.editorText,
               editorEmpty: st.editorText === '',
               listFound: editorVisible || st.panelClicked,
+              ...(st.boxOnly && !editorVisible ? { containerFound: true, containerSelector: '.comment-input-inner-container' } : {}),
             },
             user: {
               secUid: (/\/user\/([^/?#]+)/.exec(st.url) || [])[1] || null,
@@ -159,20 +167,30 @@ function fakeDouyin(opt = {}) {
         case 'click': {
           if (st.clickReturnsFalse) return { clicked: false, reason: 'not-visible' }
           if (String(arg.selector).includes('feed-comment-icon')) st.panelClicked = true
-          if (arg.selector === '[data-fish-w="reply"]') st.replyMode = true
+          onClicked(arg.selector)
           return { clicked: true }
         }
         case 'mark-send':
           return { found: st.sendFound, selector: st.sendFound ? '[data-fish-w="send"]' : null, via: 'text' }
-        case 'mark-reply':
+        case 'mark-reply': {
+          if (arg.step === 'entry') return st.noticeEntry ? { found: true, selector: '[data-fish-w="notice"]' } : { found: false, reason: 'notice-entry-not-found' }
+          if (arg.step === 'row') return st.noticeRow ? { found: true, selector: '[data-fish-w="notice-row"]' } : { found: false, reason: 'notice-not-found' }
+          if (arg.step === 'at') {
+            if (!st.atNames.includes(arg.name)) return { found: false, reason: 'at-user-not-found' }
+            st.lastAt = arg.name
+            return { found: true, selector: '[data-fish-w="at"]' }
+          }
           return { found: st.reply.found, reason: st.reply.reason, selector: st.reply.found ? st.reply.selector : null }
+        }
         case 'insert': {
           if (st.insertMismatch) { st.editorText = '别的字'; return { found: true, textNow: '别的字', matched: false, via: 'fallback' } }
           st.editorText = arg.text
           return { found: true, textNow: arg.text, matched: true, via: 'execCommand' }
         }
         case 'read-editor':
-          return { found: true, text: st.editorText }
+          return arg.detail
+            ? { found: true, text: st.editorText, mentions: [...st.mentions], replyTo: st.replyMode && !st.replyLost ? '回复@小鱼崽: 原话' : '' }
+            : { found: true, text: st.editorText }
         case 'clear-editor':
           st.editorText = ''
           return { cleared: true, text: '' }
@@ -196,14 +214,20 @@ function fakeDouyin(opt = {}) {
       ops.push({ op: 'page.click', arg: selector })
       if (st.clickThrows) throw new Error('click helper failed')
       if (String(selector).includes('feed-comment-icon')) st.panelClicked = true
-      if (selector === '[data-fish-w="reply"]') st.replyMode = true
+      onClicked(selector)
     }
   }
   if (opt.withInput) {
     page.insertText = async (text) => {
       inserted.push(text)
-      st.editorText = st.inputWrong ? '输入法给错了字' : text
+      st.editorText = st.inputWrong ? '输入法给错了字' : st.editorText + text
     }
+  }
+  function onClicked(selector) {
+    if (selector === '[data-fish-w="reply"]') st.replyMode = true
+    if (String(selector).includes('comment-input-inner-container')) st.panelClicked = true
+    if (selector === '[data-fish-w="notice-row"]') st.url = `https://www.douyin.com/user/self?modal_id=${VIDEO_ID}`
+    if (selector === '[data-fish-w="at"]') st.mentions.push(`@${st.lastAt}`)
   }
   return { page, st, ops, clickCalls, inserted, evalScripts }
 }
@@ -686,7 +710,7 @@ test('所有页面脚本可解析、marker/参数可解码；不读取 cookie/lo
   assert.ok(ENDPOINTS.follow.includes('/commit/follow/user/'))
   assert.equal(videoUrl(VIDEO_ID), `https://www.douyin.com/video/${VIDEO_ID}`)
   assert.equal(userUrl(SEC_UID), `https://www.douyin.com/user/${SEC_UID}`)
-  assert.match(mentionNoticeUrl(20), /notice_group=601/)
+  assert.match(mentionNoticeUrl(20), /notice_group=960/)
   assert.match(mentionNoticeUrl(20), /count=20/)
 })
 
@@ -1132,30 +1156,52 @@ test('评论入参校验：空/空白/超长/控制字符/非字符串/缺目标
   assert.equal(ok2.ok, true)
 })
 
-test('评论里带 @ 或 mention 提示：不发假 @，missing-entry/PLATFORM_UNSUPPORTED，不打开页面', async () => {
-  const cases = [
-    { text: '@大肥鱼 看这里' },
-    { text: '你好 @小鱼儿' },
-    { text: '收到 @someone' },
-    { text: '普通文字', at: '大肥鱼' },
-    { text: '普通文字', mentionSecUid: SEC_UID },
-    { text: '普通文字', atUsers: ['1'] },
-  ]
-  for (const payload of cases) {
-    const { writer, accounts, fake } = makeWriter({})
-    const res = await writer.executors().comment.execute({ action: 'comment', target: VIDEO, payload })
-    assert.equal(res.ok, false, JSON.stringify(payload))
-    assert.equal(res.kind, 'missing-entry', JSON.stringify(payload))
-    assert.equal(res.code, 'PLATFORM_UNSUPPORTED', JSON.stringify(payload))
-    assert.equal(res.definitelyNotSent, true, JSON.stringify(payload))
-    assert.equal(accounts.calls.length, 0)
-    assert.equal(fake.ops.length, 0)
+test('评论里带 @：真 @（打「@昵称」→ 候选框点一字不差的人 → 核对字和 @ 名单）后才发送', async () => {
+  const { writer, fake } = makeWriter({ page: { withClick: true, withInput: true, commentOpen: true, atNames: ['小鱼崽'] } })
+  const res = await writer.executors().comment.execute({ action: 'comment', target: VIDEO, payload: { text: '你好 @小鱼崽 一起看' } })
+  assert.equal(res.ok, true)
+  // 选中 @ 后抖音自己补空格，后面的正文少打一个
+  assert.deepEqual(fake.inserted, ['你好 ', '@小鱼崽', '一起看'])
+  assert.ok(fake.clickCalls.includes('[data-fish-w="at"]'))
+  assert.equal(fake.clickCalls.at(-1), '[data-fish-w="send"]')
+  // payload.at 也算：接在正文后面
+  const b = makeWriter({ page: { withClick: true, withInput: true, commentOpen: true, atNames: ['大肥鱼'] } })
+  const rb = await b.writer.executors().comment.execute({ action: 'comment', target: VIDEO, payload: { text: '快来', at: '大肥鱼' } })
+  assert.equal(rb.ok, true)
+  assert.deepEqual(b.fake.inserted, ['快来', ' ', '@大肥鱼'])
+  // 候选里没有这个人：清掉不发
+  const c = makeWriter({ page: { withClick: true, withInput: true, commentOpen: true, atNames: ['小小鱼崽'] } })
+  const rc = await c.writer.executors().comment.execute({ action: 'comment', target: VIDEO, payload: { text: '@小鱼崽 看这里' } })
+  assert.equal(rc.ok, false)
+  assert.equal(rc.detail, 'at-user-not-found')
+  assert.equal(rc.definitelyNotSent, true)
+  assert.equal(countOp(c.fake, 'arm'), 0)
+  assert.equal(countOp(c.fake, 'clear-editor'), 1)
+  // 没有真实输入能力（只能页面内塞字）时不发假 @
+  const d = makeWriter({ page: { commentOpen: true } })
+  const rd = await d.writer.executors().comment.execute({ action: 'comment', target: VIDEO, payload: { text: '@小鱼崽 看这里' } })
+  assert.equal(rd.ok, false)
+  assert.equal(rd.detail, 'no-real-input')
+  assert.equal(countOp(d.fake, 'click-await'), 0)
+  // 只给 secUid 认不出人；昵称带空格不合法：不打开页面
+  for (const payload of [{ text: '普通文字', mentionSecUid: SEC_UID }, { text: '普通文字', at: '两个 词' }]) {
+    const e = makeWriter({})
+    const re = await e.writer.executors().comment.execute({ action: 'comment', target: VIDEO, payload })
+    assert.equal(re.code, 'INVALID_INPUT', JSON.stringify(payload))
+    assert.equal(e.accounts.calls.length, 0)
   }
-  // 邮箱样式的 @ 不在词首也不算 mention（不会被误伤）
+  // 邮箱样式的 @ 不在词首，不算 @
   const email = await makeWriter({}).writer.executors().comment.execute({ action: 'comment', target: VIDEO, payload: { text: '我的邮箱是 fish@example.com' } })
   assert.equal(email.ok, true)
 })
 
+test('评论区开着但编辑器没挂出来：先点一下输入区，不再点评论图标（2026-12-25 实号修复）', async () => {
+  const { writer, fake } = makeWriter({ page: { boxOnly: true } })
+  const res = await writer.executors().comment.execute(COMMENT_INTENT)
+  assert.equal(res.ok, true)
+  const clicks = fake.ops.filter((o) => o.op === 'click').map((o) => o.arg.selector)
+  assert.deepEqual(clicks, ['.comment-input-inner-container'])
+})
 test('评论发布超时且页面无守卫：unknown/UNKNOWN_SENT（不确定），不清输入框、不重试', async () => {
   const { writer, fake } = makeWriter({ page: { timeouts: { publish: true } } })
   const res = await writer.executors().comment.execute(COMMENT_INTENT)
@@ -1292,87 +1338,89 @@ test('实验关：即使把 replyComment 硬塞给已注册的 execute 也不做
   }
 })
 
-test('楼中楼回复（实验开）：mark-reply → 点回复入口 → 输入 → 打发送 → 发布；cid + reply_id 关联才算成功', async () => {
-  const publishResponse = makeResponse({
-    bodyText: JSON.stringify({ status_code: 0, comment: { cid: '777' } }),
-    reqBody: JSON.stringify({ reply_id: '555', text: '谢谢喜欢' }),
-  })
-  const { writer, fake } = makeWriter({ deps: { experimental: true }, page: { commentOpen: true, responses: { publish: publishResponse } } })
-  const res = await writer.executors().replyComment.execute({ action: 'replyComment', target: VIDEO, payload: { text: '谢谢喜欢', rootRpid: '555' } })
+const REPLY_PAYLOAD = { text: '谢谢喜欢', rootRpid: '555', nid: '7715714109379412770' }
+const linkedPublish = (cid = '777', replyId = '555') => makeResponse({ bodyText: JSON.stringify({ status_code: 0, comment: { cid } }), reqBody: JSON.stringify({ reply_id: replyId, text: '谢谢喜欢' }) })
+
+test('楼中楼回复（实验开）：个人页 →「通知」→ 那条通知 → 找评论点回复 → 输入 → 核对还在回复状态 → 发送；cid + reply_id 关联才算成功', async () => {
+  const { writer, fake } = makeWriter({ deps: { experimental: true }, page: { commentOpen: true, responses: { publish: linkedPublish() } } })
+  const res = await writer.executors().replyComment.execute({ action: 'replyComment', target: VIDEO, payload: REPLY_PAYLOAD })
   assert.equal(res.ok, true)
   assert.equal(res.receipt.id, '777')
   assert.equal(res.receipt.url, `https://www.douyin.com/video/${VIDEO_ID}`)
-  assert.deepEqual(opNames(fake), ['goto', 'snapshot', 'mark-reply', 'click', 'snapshot', 'insert', 'mark-send', 'click-await'])
-  const mr = fake.ops.find((o) => o.op === 'mark-reply')
-  assert.equal(mr.arg.commentId, '555')
-  const click = fake.ops.find((o) => o.op === 'click')
-  assert.equal(click.arg.selector, '[data-fish-w="reply"]')
+  assert.equal(fake.ops[0].arg, 'https://www.douyin.com/user/self')
+  const steps = fake.ops.filter((o) => o.op === 'mark-reply').map((o) => o.arg.step)
+  assert.deepEqual(steps, ['entry', 'row', 'comment'])
+  assert.equal(fake.ops.find((o) => o.arg?.step === 'row').arg.nid, '7715714109379412770')
+  assert.equal(fake.ops.find((o) => o.arg?.step === 'comment').arg.commentId, '555')
+  const clicks = fake.ops.filter((o) => o.op === 'click').map((o) => o.arg.selector)
+  assert.deepEqual(clicks, ['[data-fish-w="notice"]', '[data-fish-w="notice-row"]', '[data-fish-w="reply"]'])
+  assert.ok(fake.ops.some((o) => o.op === 'read-editor' && o.arg.detail === true))
   assert.equal(countOp(fake, 'click-await'), 1)
-  assert.equal(fake.evalScripts.length, 7)
+})
+
+test('楼中楼回复：输入后不在回复状态了（怕发成新评论）→ 清掉不发', async () => {
+  const { writer, fake } = makeWriter({ deps: { experimental: true }, page: { commentOpen: true, replyLost: true } })
+  const res = await writer.executors().replyComment.execute({ action: 'replyComment', target: VIDEO, payload: REPLY_PAYLOAD })
+  assert.equal(res.ok, false)
+  assert.equal(res.detail, 'reply-mode-lost')
+  assert.equal(res.definitelyNotSent, true)
+  assert.equal(countOp(fake, 'click-await'), 0)
+  assert.equal(countOp(fake, 'clear-editor'), 1)
 })
 
 test('楼中楼回复：响应没带 reply_id 关联（或关联到别的评论）→ unknown 不确定', async () => {
   for (const reqBody of [undefined, JSON.stringify({ reply_id: '999' }), JSON.stringify({ text: '谢谢喜欢' })]) {
     const publishResponse = makeResponse({ bodyText: JSON.stringify({ status_code: 0, comment: { cid: '777' } }), ...(reqBody ? { reqBody } : {}) })
     const { writer, fake } = makeWriter({ deps: { experimental: true }, page: { commentOpen: true, responses: { publish: publishResponse } } })
-    const res = await writer.executors().replyComment.execute({ action: 'replyComment', target: VIDEO, payload: { text: '谢谢喜欢', rootRpid: '555' } })
+    const res = await writer.executors().replyComment.execute({ action: 'replyComment', target: VIDEO, payload: REPLY_PAYLOAD })
     assert.equal(res.ok, false, String(reqBody))
     assert.equal(res.kind, 'unknown', String(reqBody))
     assert.equal(res.code, 'UNKNOWN_SENT', String(reqBody))
-    assert.equal(res.uncertain, true, String(reqBody))
     assert.equal(res.detail, 'reply-link-unconfirmed', String(reqBody))
     assert.equal(countOp(fake, 'click-await'), 1)
   }
-  // reply_to_reply_id 也能证明关联；comment.reply_id 也可
   const a = makeWriter({ deps: { experimental: true }, page: { commentOpen: true, responses: { publish: makeResponse({ bodyText: JSON.stringify({ status_code: 0, comment: { cid: '778', reply_id: '555' } }) }) } } })
-  const ra = await a.writer.executors().replyComment.execute({ action: 'replyComment', target: VIDEO, payload: { text: '谢谢喜欢', rootRpid: '555' } })
+  const ra = await a.writer.executors().replyComment.execute({ action: 'replyComment', target: VIDEO, payload: REPLY_PAYLOAD })
   assert.equal(ra.ok, true)
   assert.equal(ra.receipt.id, '778')
 })
 
-test('楼中楼回复：评论区找不到目标评论 → missing-entry，不输入不发送', async () => {
-  const { writer, fake } = makeWriter({ deps: { experimental: true }, page: { commentOpen: true, reply: { found: false, reason: 'comment-not-found' } } })
-  const res = await writer.executors().replyComment.execute({ action: 'replyComment', target: VIDEO, payload: { text: '谢谢喜欢', rootRpid: '555' } })
-  assert.equal(res.ok, false)
-  assert.equal(res.kind, 'missing-entry')
-  assert.equal(res.code, 'PLATFORM_NO_UI')
-  assert.equal(res.detail, 'comment-not-found')
-  assert.equal(countOp(fake, 'insert'), 0)
-  assert.equal(countOp(fake, 'click-await'), 0)
-  assert.equal(countOp(fake, 'click'), 0)
-  // 找得到评论但找不到回复入口
-  const b = makeWriter({ deps: { experimental: true }, page: { commentOpen: true, reply: { found: false, reason: 'reply-trigger-not-found' } } })
-  const rb = await b.writer.executors().replyComment.execute({ action: 'replyComment', target: VIDEO, payload: { text: '谢谢喜欢', rootRpid: '555' } })
-  assert.equal(rb.ok, false)
-  assert.equal(rb.kind, 'missing-entry')
-  assert.equal(rb.detail, 'reply-trigger-not-found')
-  assert.match(rb.message, /回复按钮/)
+test('楼中楼回复：找不到「通知」/ 那条通知 / 那条评论 / 回复按钮 → missing-entry，不输入不发送', async () => {
+  const cases = [
+    [{ noticeEntry: false }, 'notice-entry-not-found'],
+    [{ noticeRow: false }, 'notice-not-found'],
+    [{ reply: { found: false, reason: 'comment-not-found' } }, 'comment-not-found'],
+    [{ reply: { found: false, reason: 'reply-trigger-not-found' } }, 'comment-not-found'],
+  ]
+  for (const [page, detail] of cases) {
+    const { writer, fake } = makeWriter({ deps: { experimental: true }, page: { commentOpen: true, ...page } })
+    const res = await writer.executors().replyComment.execute({ action: 'replyComment', target: VIDEO, payload: REPLY_PAYLOAD })
+    assert.equal(res.ok, false, detail)
+    assert.equal(res.kind, 'missing-entry', detail)
+    assert.equal(res.detail, detail)
+    assert.equal(res.definitelyNotSent, true)
+    assert.equal(countOp(fake, 'insert'), 0)
+    assert.equal(countOp(fake, 'click-await'), 0)
+  }
 })
 
-test('楼中楼回复：缺评论编号 → INVALID_INPUT 不打开页面；编号可来自 target.commentId；空/超长/带 @ 文字同样拦下', async () => {
+test('楼中楼回复：缺评论编号 → INVALID_INPUT 不打开页面；编号可来自 target.commentId；回复里可以 @ 人', async () => {
   const a = makeWriter({ deps: { experimental: true } })
-  const r1 = await a.writer.executors().replyComment.execute({ action: 'replyComment', target: VIDEO, payload: { text: '谢谢喜欢' } })
-  assert.equal(r1.ok, false)
-  assert.equal(r1.kind, 'invalid')
-  assert.equal(r1.code, 'INVALID_INPUT')
+  for (const payload of [{ text: '谢谢喜欢' }, { text: '谢谢喜欢', rootRpid: 'bad id!' }, { text: '', rootRpid: '555' }]) {
+    const r = await a.writer.executors().replyComment.execute({ action: 'replyComment', target: VIDEO, payload })
+    assert.equal(r.code, 'INVALID_INPUT', JSON.stringify(payload))
+  }
   assert.equal(a.accounts.calls.length, 0)
-  const r2 = await a.writer.executors().replyComment.execute({ action: 'replyComment', target: VIDEO, payload: { text: '谢谢喜欢', rootRpid: 'bad id!' } })
-  assert.equal(r2.code, 'INVALID_INPUT')
-  assert.equal(a.accounts.calls.length, 0)
-  const r3 = await a.writer.executors().replyComment.execute({ action: 'replyComment', target: VIDEO, payload: { text: '' , rootRpid: '555' } })
-  assert.equal(r3.code, 'INVALID_INPUT')
-  assert.equal(a.accounts.calls.length, 0)
-  const r4 = await a.writer.executors().replyComment.execute({ action: 'replyComment', target: VIDEO, payload: { text: '谢谢 @他', rootRpid: '555' } })
-  assert.equal(r4.code, 'PLATFORM_UNSUPPORTED')
-  assert.equal(a.accounts.calls.length, 0)
-  // target.commentId 兜底
   const b = makeWriter({ deps: { experimental: true }, page: { commentOpen: true, responses: { publish: makeResponse({ bodyText: JSON.stringify({ status_code: 0, comment: { cid: '779' } }), reqBody: JSON.stringify({ reply_to_reply_id: '556' }) }) } } })
   const r5 = await b.writer.executors().replyComment.execute({ action: 'replyComment', target: { ...VIDEO, commentId: '556' }, payload: { text: '谢谢喜欢' } })
   assert.equal(r5.ok, true)
   assert.equal(r5.receipt.id, '779')
-  assert.equal(b.fake.ops.find((o) => o.op === 'mark-reply').arg.commentId, '556')
+  assert.equal(b.fake.ops.find((o) => o.arg?.step === 'comment').arg.commentId, '556')
+  const c = makeWriter({ deps: { experimental: true }, page: { withClick: true, withInput: true, commentOpen: true, atNames: ['阿鱼'], responses: { publish: linkedPublish('780') } } })
+  const r6 = await c.writer.executors().replyComment.execute({ action: 'replyComment', target: VIDEO, payload: { ...REPLY_PAYLOAD, text: '谢谢 @阿鱼' } })
+  assert.equal(r6.ok, true)
+  assert.deepEqual(c.fake.inserted, ['谢谢 ', '@阿鱼'])
 })
-
 /* ───────────────────────── 8. 关注 / 取关（实验） ───────────────────────── */
 
 test('关注（实验开）：接口 0 + 按钮从「关注」变「已关注」→ 回执 follow:<secUid>；点击配置了确认弹层文案', async () => {
@@ -1640,7 +1688,8 @@ test('readMentions：成功解析 items + 待主人确认 drafts；只调用 1 �
   assert.equal(withPageCount(accounts), 1)
   assert.equal(accounts.calls[0][1], '抖音')
   const arg = fake.ops[0].arg
-  assert.match(arg.url, /notice_group=601/)
+  assert.match(arg.url, /notice_group=960/)
+  assert.doesNotMatch(arg.url, /is_mark_read/)
   assert.match(arg.url, /count=20/)
   // 第一条：平铺字段
   const it = res.items[0]
@@ -1720,7 +1769,7 @@ test('readMentions：空通知列表 ok:true；非 JSON / 登录失效 / 风控�
   for (const r of [a, a2, b, c, d, e, f]) assert.deepEqual(r.drafts, [])
 })
 
-test('draftReply：合法生成待确认草稿（不发送、不入队）；空/超长/控制字符/@ 文本被拒；不触页面', async () => {
+test('draftReply：合法生成待确认草稿（不发送、不入队）；空/超长/控制字符文本被拒；不触页面', async () => {
   const { writer, fake, accounts } = makeWriter({})
   const mention = normalizeMention(MENTION_1, 0)
   const r = writer.draftReply(mention, '这个鱼竿偏软，适合小鲫鱼～')
@@ -1743,7 +1792,6 @@ test('draftReply：合法生成待确认草稿（不发送、不入队）；空/
     [mention, '  \n '],
     [mention, '好'.repeat(1001)],
     [mention, '你好\u0007'],
-    [mention, '@别人 你好'],
     [null, '你好'],
     [mention, 123],
   ]
@@ -2258,4 +2306,77 @@ test('shareComment：点发送之前失败（没找到评论/没分享按钮/面
   assert.equal(st.clicks.filter((c) => c === '[data-fish-share="1"]').length, 1, '不确定也不再点')
   // 发送接口回了就算成功，哪怕按钮没来得及变
   assert.equal((await makeCommentShareWriter({ flips: false, response: { ok: true, status: 200, method: 'POST' } }).writer.shareComment(CSHARE())).ok, true)
+})
+
+test('sendSticker：抖音表情按名字点面板，回执要 type 5 且名字对上；QQ 图片走上传，确认框收件人不对就取消不发', async () => {
+  const mk = (opt = {}) => {
+    const clock = fakeClock()
+    const st = { clicks: [], uploads: [], sent: [], cancel: 0 }
+    const page = {
+      goto: async () => {},
+      click: async (sel) => {
+        st.clicks.push(sel)
+        if (sel === '[data-fish-emo="1"]') st.sent.push({ id: '7723072168812643882', mine: true, type: 5, name: '比心', at: clock.now() })
+        if (sel === '[data-fish-up="1"]') st.sent.push({ id: '7723072979084756521', mine: true, type: 27, aweType: 2702, at: clock.now() })
+      },
+      upload: async (sel, file) => { st.uploads.push([sel, file]) },
+      evaluate: async (script) => {
+        const s = String(script)
+        if (s.includes('data-fish-dm')) return true
+        if (s.includes('ChatHeaderuser')) return { ready: true, head: '测试主人', title: '测试主人的抖音 - 抖音' }
+        if (s.includes('data-fish-emo')) return s.includes('"比心"')
+        if (s.includes('data-fish-up')) return opt.other ? 'other' : (s.includes('"测试主人"') ? 'ok' : '')
+        if (s.includes('取消')) { st.cancel++; return true }
+        if (s.includes('__reactFiber')) return st.sent
+        return ''
+      },
+    }
+    const writer = createDouyinWrite({ platformAccounts: fakePlatformAccounts({ page }), clock, sleep: async () => {}, pollMs: 10, openWaitMs: 30, editorWaitMs: 30, confirmTimeoutMs: 30, panelWaitMs: 30 })
+    return { writer, st }
+  }
+  const S = (payload, key) => ({ action: 'sticker', target: { platform: 'douyin', kind: 'dm', chatId: SEC_UID }, payload, idempotencyKey: key })
+  const a = mk()
+  const r1 = await a.writer.sendSticker(S({ name: '比心' }, 's1'))
+  assert.equal(r1.ok, true); assert.equal(r1.receipt.id, '7723072168812643882')
+  const r2 = await a.writer.sendSticker(S({ name: '不存在的表情' }, 's2'))
+  assert.equal(r2.definitelyNotSent, true, '面板里没有这个名字：没点')
+  const b = mk()
+  const r3 = await b.writer.sendSticker(S({ file: 'C:/tmp/sticker-x.jpg' }, 's3'))
+  assert.equal(r3.ok, true); assert.equal(r3.receipt.id, '7723072979084756521')
+  assert.deepEqual(b.st.uploads, [['input.semi-upload-hidden-input', 'C:/tmp/sticker-x.jpg']])
+  const c = mk({ other: true })
+  const r4 = await c.writer.sendSticker(S({ file: 'C:/tmp/sticker-x.jpg' }, 's4'))
+  assert.equal(r4.definitelyNotSent, true); assert.equal(c.st.cancel, 1); assert.ok(!c.st.clicks.includes('[data-fish-up="1"]'))
+  const r5 = await c.writer.sendSticker(S({ file: 'C:/evil.exe' }, 's5'))
+  assert.equal(r5.definitelyNotSent, true, '只收图片文件')
+})
+
+test('通知真实结构（2026-12-25 实号 960 组）：notice_list_v2 空就读 notice_list；评论包两层；赞/关注没评论编号被滤掉', async () => {
+  const real = {
+    status_code: 0,
+    notice_list_v2: [],
+    notice_list: [
+      { nid_str: '7715714109379412999', type: 41, create_time: 1797650000, aweme_id: VIDEO_ID },
+      {
+        nid_str: '7715714109379412770', type: 31, create_time: 1797650001, aweme_id: VIDEO_ID,
+        comment: {
+          comment: { cid: '7715714109379412770', text: '空气都在给我当伴舞，你酸了就直说～', aweme_id: VIDEO_ID, user: { nickname: '小鱼崽', uid: '2517234551897034' } },
+          aweme: { aweme_id: VIDEO_ID, desc: '跳个舞\n#日常' },
+          comment_type: 2,
+        },
+      },
+    ],
+  }
+  const { writer } = makeWriter({ page: { notice: { status: 200, headers: {}, bodyText: JSON.stringify(real) } } })
+  const res = await writer.readMentions()
+  assert.equal(res.ok, true)
+  assert.equal(res.items.length, 1)
+  const it = res.items[0]
+  assert.equal(it.id, '7715714109379412770')
+  assert.equal(it.commentId, '7715714109379412770')
+  assert.equal(it.awemeId, VIDEO_ID)
+  assert.deepEqual(it.from, { uid: '2517234551897034', nickname: '小鱼崽' })
+  assert.equal(it.text, '空气都在给我当伴舞，你酸了就直说～')
+  assert.equal(it.videoTitle, '跳个舞 #日常')
+  assert.equal(it.at, 1797650001000)
 })

@@ -65,6 +65,8 @@ function makeWorld(opts = {}) {
   if (opts.douyinWrite) deps.douyinWrite = opts.douyinWrite
   if (opts.seeImage) deps.seeImage = opts.seeImage
   if (opts.persona) deps.persona = opts.persona
+  if (opts.journal) deps.journal = opts.journal
+  if (opts.qqStickers) deps.qqStickers = opts.qqStickers
   const responder = createResponder(deps)
   return { config, clock, memory, identity, policy, gateway, presenter, router, jobs, biliRead, douyinRead, understand, responder, transport, store: opts.store, fallback, fbStore }
 }
@@ -1173,12 +1175,15 @@ test('私信回复接人格卡：system 用框架人格正文 + 私信场景；�
   const asked = []
   let reply = '在呢|||刚睡醒'
   const w = makeWorld({ config: { dmAutoReply: true }, ask: async (a) => { asked.push(a); return reply } })
-  const p = makeWorld({ config: { dmAutoReply: true }, ask: async (a) => { asked.push(a); return reply }, persona: () => '我是大肥鱼成熟版' })
+  const journal = []
+  const p = makeWorld({ config: { dmAutoReply: true }, ask: async (a) => { asked.push(a); return reply }, persona: () => '我是大肥鱼成熟版', journal: (env, role, text) => { journal.push([env.platform, role, text]) } })
   const o1 = await p.responder.handle(biliDm('在吗', 'u-owner', { messageId: 'p1' }))
   assert.equal(o1.replied, true)
   assert.match(asked[0].system, /^我是大肥鱼成熟版/)
   assert.match(asked[0].system, /站内私信/)
   assert.deepEqual(p.gateway.calls.map((c) => c.payload.text), ['在呢', '刚睡醒'])
+  await new Promise((r) => setTimeout(r, 0))
+  assert.deepEqual(journal, [['bili', 'user', '在吗'], ['bili', 'assistant', '在呢'], ['bili', 'assistant', '刚睡醒']], '主人会话抄进框架流水')
   reply = '[沉默]'
   const o2 = await p.responder.handle(biliDm('哦', 'u-owner', { messageId: 'p2' }))
   assert.equal(o2.replied, false)
@@ -1187,4 +1192,24 @@ test('私信回复接人格卡：system 用框架人格正文 + 私信场景；�
   // 宿主没给人格卡：用兜底人设
   await w.responder.handle(biliDm('嗨', 'u-owner', { messageId: 'p3' }))
   assert.match(asked.at(-1).system, /^你是大肥鱼/)
+})
+
+test('抖音私信发表情：模型在末尾写 <sticker:名字>，先发文字再发表情；抖音自带优先，QQ 表情库当图片发；编的名字不发；B 站不给表情菜单', async () => {
+  const asked = [], sent = []
+  let reply = '哈哈哈 <sticker:比心>'
+  const douyinWrite = { sendSticker: async (intent) => { sent.push(intent.payload); return { ok: true, receipt: { id: 'x' } } } }
+  const qqStickers = { list: () => [{ md5: 'aa', name: '白猫疑惑问干嘛', tags: ['疑惑'] }], file: (md5) => `C:/tmp/sticker-${md5}.jpg` }
+  const w = makeWorld({ config: { dmAutoReply: true }, ask: async (a) => { asked.push(a); return reply }, douyinWrite, qqStickers })
+  const o1 = await w.responder.handle(douyinDm('在吗', 'd-owner', { messageId: 's1' }))
+  assert.equal(o1.replied, true); assert.equal(o1.sticker, 'ok')
+  assert.match(asked[0].system, /<sticker:名字>/); assert.match(asked[0].system, /比心/); assert.match(asked[0].system, /白猫疑惑问干嘛\(疑惑\)/)
+  assert.deepEqual(w.gateway.calls.map((c) => c.payload.text), ['哈哈哈'], '标签不进文字')
+  reply = '<sticker:白猫疑惑问干嘛>'
+  const o2 = await w.responder.handle(douyinDm('？', 'd-owner', { messageId: 's2' }))
+  assert.equal(o2.replied, true, '只有表情也算回了')
+  reply = '好 <sticker:编的>'
+  await w.responder.handle(douyinDm('嗯', 'd-owner', { messageId: 's3' }))
+  assert.deepEqual(sent, [{ name: '比心' }, { file: 'C:/tmp/sticker-aa.jpg' }])
+  await w.responder.handle(biliDm('在吗', 'u-owner', { messageId: 'b1' }))
+  assert.match(asked.at(-1).system, /发不了表情包/)
 })

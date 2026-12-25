@@ -32,7 +32,7 @@ function autoIntent(over = {}) {
   }
 }
 
-test('isAutonomyIntent：缺任一条件都不放行；白名单不含投币/弹幕/取关/回复', () => {
+test('isAutonomyIntent：缺任一条件都不放行；白名单不含弹幕/取关/分享/私信', () => {
   const cfg = { autoAct: true }
   assert.equal(isAutonomyIntent(autoIntent(), 'like', cfg), true)
   assert.equal(isAutonomyIntent(autoIntent(), 'like', { autoAct: false }), false)
@@ -44,7 +44,9 @@ test('isAutonomyIntent：缺任一条件都不放行；白名单不含投币/弹
   assert.equal(isAutonomyIntent(autoIntent({ approvalId: 'job_x' }), 'like', cfg), false)
   // 2026-12-23 起投币也只看开关
   assert.equal(isAutonomyIntent(autoIntent({ action: 'coin' }), 'coin', cfg), true)
-  for (const a of ['danmaku', 'unfollow', 'replyComment', 'share', 'dmReply']) {
+  // 2026-12-25 起回复别人回她 / @ 她的评论也走自主通道
+  assert.equal(isAutonomyIntent(autoIntent({ action: 'replyComment' }), 'replyComment', cfg), true)
+  for (const a of ['danmaku', 'unfollow', 'share', 'dmReply']) {
     assert.equal(AUTONOMY_ACTIONS.has(a), false, a)
     assert.equal(isAutonomyIntent(autoIntent({ action: a }), a, cfg), false, a)
   }
@@ -84,7 +86,7 @@ test('网关：autoAct 开 + 总闸 + 分项 → 自主点赞直接执行；auto
   assert.notEqual(r4.status, 'done')
 })
 
-function makeAutoAct({ config = {}, decision, execute } = {}) {
+function makeAutoAct({ config = {}, decision, execute, douyinWrite } = {}) {
   const clock = fakeClock(bj(2026, 12, 21, 10, 0))
   const tmp = tempStorePath()
   const store = openStore({ file: tmp.file, clock })
@@ -99,7 +101,7 @@ function makeAutoAct({ config = {}, decision, execute } = {}) {
   const ask = async () => JSON.stringify(typeof decision === 'function' ? decision() : decision ?? { like: true, favorite: false, follow: false, comment: '', why: '画面很舒服' })
   const notify = { async owner(input) { owner.push(input); return { notified: true } } }
   const cfg = { autoAct: true, write: true, like: true, favorite: true, comment: true, follow: true, autoActGapMinutes: 3, ...config }
-  const autoact = createAutoAct({ config: cfg, clock, store, gateway, ask, notify })
+  const autoact = createAutoAct({ config: cfg, clock, store, gateway, ask, notify, douyinWrite })
   return { autoact, calls, owner, clock, store, cfg }
 }
 
@@ -157,7 +159,7 @@ test('autoact：每日上限、评论上限；坏评论不发；重复评论不�
   assert.equal(t.autoact.today().total, 3)
 
   assert.equal(commentProblem('看这里 https://x.com'), 'link')
-  assert.equal(commentProblem('@阿鱼 好看'), 'mention')
+  assert.equal(commentProblem('@阿鱼 你看这个转场'), '', '@ 人交给模型自己定')
   assert.equal(commentProblem('我是AI觉得不错'), 'self-reveal')
   assert.equal(commentProblem('支持！'), 'empty-praise')
   assert.equal(commentProblem('结尾那段转场处理得好自然'), '')
@@ -304,4 +306,39 @@ test('2026-12-24 B 站 / 抖音开关分开：网关和 autoact 按平台读，�
   assert.match(asked[0], /收藏/)
   assert.doesNotMatch(asked[0], /"点赞"/)
   assert.match(asked[1], /"点赞"/)
+})
+test('抖音评论区有人回她：10 分钟一轮、每条通知只看一次；模型说回才回，走自主通道带 nid；回完告诉主人', async () => {
+  let reads = 0
+  const item = (id, text, at) => ({ id, awemeId: '7712642678416018698', commentId: 'c' + id, from: { nickname: '小鱼崽' }, text, videoTitle: '跳舞', at, link: 'https://www.douyin.com/video/7712642678416018698' })
+  let replies = ['{"reply":"哈哈被你发现了，下次带你一起跳","why":"接得住"}', '{"reply":"","why":"客套"}']
+  const douyinWrite = {
+    async readMentions() {
+      reads++
+      const now = bj(2026, 12, 21, 10, 0)
+      return { ok: true, items: [item('1', '你酸了就直说～', now - 60 * MIN), item('2', '路过', now - 30 * MIN), item('9', '老通知', now - 3 * 24 * 60 * MIN)] }
+    },
+  }
+  const t = makeAutoAct({ config: { douyinComment: true, autoActReport: true }, douyinWrite, decision: () => JSON.parse(replies.shift() || '{}') })
+  const r1 = await t.autoact.checkReplies()
+  assert.equal(reads, 1)
+  assert.deepEqual(r1.done.map((x) => [x.id, x.ok]), [['1', true], ['2', false]], '老通知不回、模型不想回就不回')
+  assert.equal(t.calls.length, 1)
+  const intent = t.calls[0]
+  assert.equal(intent.action, 'replyComment')
+  assert.equal(intent.autonomy, true)
+  assert.equal(intent.origin.kind, 'autonomy')
+  assert.deepEqual(intent.payload, { text: '哈哈被你发现了，下次带你一起跳', rootRpid: 'c1', nid: '1' })
+  assert.equal(t.owner.length, 1)
+  assert.match(t.owner[0].text, /小鱼崽.*你酸了就直说/)
+  // 10 分钟内不再拉
+  assert.equal((await t.autoact.checkReplies()).skipped, 'interval')
+  // 过 10 分钟再拉：都看过了，不再问模型、不再发
+  t.clock.advance(11 * MIN)
+  const r3 = await t.autoact.checkReplies()
+  assert.equal(reads, 2)
+  assert.deepEqual(r3.done, [])
+  assert.equal(t.calls.length, 1)
+  // 开关关：不拉
+  const off = makeAutoAct({ config: { douyinComment: false }, douyinWrite })
+  assert.equal((await off.autoact.checkReplies()).skipped, 'off-or-busy')
 })
