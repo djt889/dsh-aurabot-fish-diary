@@ -177,3 +177,22 @@ test('设置精简：档位换算上限，合并的开关跟随主开关，主�
   assert.equal(base.autoActLevel, 'high')
   assert.equal(view.autoActDaily, 20)
 })
+
+test('autoact 送梗：模型挑的梗（最多 2 个、去重、太短的丢掉）交给梗百科 submit；梗百科没装或出错都不影响刷视频', async () => {
+  const clock = fakeClock()
+  const store = openStore({ file: tempStorePath().file, clock })
+  let system = ''
+  const ask = async (a) => { system = a.system; return '{"share":false,"memes":["遥遥领先","遥遥领先","a","尊嘟假嘟","第三个"],"why":"好笑"}' }
+  const got = []
+  const mv = { submit: async (x) => { got.push(x); return { action: 'review' } } }
+  const v = { site: 'bili', videoId: bvid(3), url: 'https://www.bilibili.com/video/x', title: '手机发布会' }
+  const aa = createAutoAct({ config: { autoShare: true }, clock, store, ask, memeVault: () => mv })
+  await aa.afterView(v, { summary: 's' })
+  assert.match(system, /memes/)
+  assert.deepEqual(got.map((x) => x.title), ['遥遥领先', '尊嘟假嘟'])
+  assert.deepEqual([got[0].from, got[0].url, got[0].evidence], ['fish-diary', v.url, '手机发布会'])
+  const none = createAutoAct({ config: { autoShare: true }, clock, store, ask, memeVault: () => null })
+  assert.ok(Array.isArray((await none.afterView(v, { summary: 's' })).done))
+  const bad = createAutoAct({ config: { autoShare: true }, clock, store, ask, memeVault: () => ({ submit: async () => { throw new Error('x') } }) })
+  assert.ok(Array.isArray((await bad.afterView(v, { summary: 's' })).done))
+})

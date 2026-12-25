@@ -530,7 +530,7 @@ test('挂着听：WS 大帧触发读主人私信，心跳不触发；WS 正常�
   await w.inbound.stop()
 })
 
-test('挂着听：读私信自己一小时跳页到上限就停掉盯角标和听信号读，私信只按 15 分钟低频读；刷视频的跳页不算', async () => {
+test('挂着听：读私信自己一小时跳页到上限就停掉盯角标，听信号读限成 2 分钟一次，兜底 5 分钟读；刷视频的跳页不算', async () => {
   const clock = fakeClock()
   const watch = { alive: true, open: true, openedAt: clock.now(), lastHeartbeatAt: clock.now(), lastSignalAt: 0, signals: 0 }
   // 浏览器总跳页数：刷视频也会让它涨，但只有私信读写期间涨的才算私信的
@@ -563,18 +563,24 @@ test('挂着听：读私信自己一小时跳页到上限就停掉盯角标和�
   assert.equal(reads.length, 2)
   assert.equal(w.inbound.listenStatus().navOver, true)
   assert.equal(warns.filter((m) => m.includes('跳页')).length, 1, '到上限报一次警')
-  // 超限后：不读角标、不响应信号
+  // 超限后：不读角标；信号照样读，但 2 分钟内只读一次（2026-12-24 🔥 被停掉的信号拖成过期）
   assert.deepEqual(await w.inbound.peekDouyin(), { peeked: false, reason: 'nav_limit' })
   clock.advance(10000)
   watch.lastSignalAt = clock.now()
-  assert.equal((await w.inbound.onSignal()).triggered, false)
-  assert.equal(reads.length, 2)
-  // 私信不能停：兜底轮询按 15 分钟读
-  assert.equal((await w.inbound.pollOnce(clock.now() + 200000)).sites.douyin.reason, 'douyin_throttled')
-  await w.inbound.pollOnce(clock.now() + 900000)
-  assert.equal(reads.length, 3, '15 分钟后照样读私信')
-  // 一小时窗口滑过去、计数回落：恢复主动跳页
   perRead = 0
+  assert.equal((await w.inbound.onSignal()).triggered, true)
+  assert.equal(reads.length, 3)
+  clock.advance(10000)
+  watch.lastSignalAt = clock.now()
+  assert.equal((await w.inbound.onSignal()).triggered, false, '2 分钟内第二个信号先攒着')
+  clock.advance(120000)
+  assert.equal((await w.inbound.onSignal()).triggered, true, '攒着的信号 2 分钟后照读')
+  assert.equal(reads.length, 4)
+  // 兜底轮询缩到 5 分钟，短于网关 10 分钟的过期线
+  assert.equal((await w.inbound.pollOnce(clock.now() + 200000)).sites.douyin.reason, 'douyin_throttled')
+  await w.inbound.pollOnce(clock.now() + 300000)
+  assert.equal(reads.length, 5, '5 分钟后照样读私信')
+  // 一小时窗口滑过去、计数回落：恢复主动跳页
   clock.advance(3600001)
   await w.inbound.pollOnce(clock.now() + 1800000)
   assert.equal(w.inbound.listenStatus().navOver, false)

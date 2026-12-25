@@ -325,7 +325,7 @@ test('render：自动追加原链接/本来想写/unknown 回执提示；≤600 
   assert.equal(r.templateIndex, 7)
   // unknown 且无回执提示 → 追加
   r = fb.render({ template: '大肥鱼没做成', site: 'bili', action: 'comment', kind: 'unknown', link: URL_BILI, content: '你好' })
-  assert.ok(r.text.includes('回执')); assert.ok(r.text.includes('别重复点'))
+  assert.ok(r.text.includes('站内看一眼')); assert.ok(r.text.includes('别重复点'))
   assert.ok(r.text.includes(`原链接：${URL_BILI}`)); assert.ok(r.text.includes('我本来想写：你好'))
   // 模板已有回执提示 → 不重复追加
   r = fb.render({ template: '这次没收到回执，别重复点哦 {site}{action}{link}{content}', site: 'bili', action: 'comment', kind: 'unknown', link: URL_BILI, content: '你好' })
@@ -1031,7 +1031,7 @@ test('M5 超长输出优先保住完整链接、本来想写的内容与 unknown
   assert.equal(link.length, 290)
   const content = '写'.repeat(180)
   const template = '啊'.repeat(300)
-  const hint = '（这次没收到回执，主人先看看站内有没有成功，别重复点哦）'
+  const hint = '主人先去站内看一眼，别重复点哦'
   const r = fb.render({ template, site: 'bili', action: 'comment', kind: 'unknown', link, content, reasonText: '平台没回执' })
   assert.ok(r.text.length <= 600, `总长 ${r.text.length} 应 ≤ 600`)
   assert.ok(r.text.includes(link), '完整原链接必须保留')

@@ -64,6 +64,7 @@ function makeWorld(opts = {}) {
   if (opts.ask) deps.ask = opts.ask
   if (opts.douyinWrite) deps.douyinWrite = opts.douyinWrite
   if (opts.seeImage) deps.seeImage = opts.seeImage
+  if (opts.persona) deps.persona = opts.persona
   const responder = createResponder(deps)
   return { config, clock, memory, identity, policy, gateway, presenter, router, jobs, biliRead, douyinRead, understand, responder, transport, store: opts.store, fallback, fbStore }
 }
@@ -1121,7 +1122,7 @@ test('主人发抖音视频：像朋友一样先反应再点评；模型说喜�
   const out = await w.responder.handle(douyinDm(`看看 ${DY_URL}`))
   assert.equal(out.text, '哈哈哈哈 那个切菜的眼神绝了', '只发 reply，不把 JSON 发出去')
   assert.equal(understand.calls[0].opts.commentPool, true)
-  assert.match(asked[0].system, /哈哈哈哈/)
+  assert.match(asked[0].system, /随口反应/)
   assert.match(asked[0].text, /2\. 这刀工是在超度（赞1200）/)
   assert.deepEqual(w.gateway.calls.map((c) => c.action), ['dmReply', 'like'], '先回话再点赞')
   const like = w.gateway.calls[1]
@@ -1166,4 +1167,24 @@ test('主人发抖音视频：像朋友一样先反应再点评；模型说喜�
   assert.deepEqual(w6.gateway.calls.map((c) => [c.action, c.payload?.text ?? '']), [['dmReply', '「这刀工是在超度」 @网友B'], ['dmReply', '你看这条评论 笑死'], ['like', '']])
   assert.deepEqual(o6.reacted, [{ action: 'forward', ok: true }, { action: 'like', ok: true }])
   assert.match(asked.at(-1).system, /comment_first/)
+})
+
+test('私信回复接人格卡：system 用框架人格正文 + 私信场景；最近几轮放进 history；||| 拆成几条发，[沉默] 不回', async () => {
+  const asked = []
+  let reply = '在呢|||刚睡醒'
+  const w = makeWorld({ config: { dmAutoReply: true }, ask: async (a) => { asked.push(a); return reply } })
+  const p = makeWorld({ config: { dmAutoReply: true }, ask: async (a) => { asked.push(a); return reply }, persona: () => '我是大肥鱼成熟版' })
+  const o1 = await p.responder.handle(biliDm('在吗', 'u-owner', { messageId: 'p1' }))
+  assert.equal(o1.replied, true)
+  assert.match(asked[0].system, /^我是大肥鱼成熟版/)
+  assert.match(asked[0].system, /站内私信/)
+  assert.deepEqual(p.gateway.calls.map((c) => c.payload.text), ['在呢', '刚睡醒'])
+  reply = '[沉默]'
+  const o2 = await p.responder.handle(biliDm('哦', 'u-owner', { messageId: 'p2' }))
+  assert.equal(o2.replied, false)
+  assert.deepEqual(asked[1].history, [{ role: 'user', text: '在吗' }, { role: 'assistant', text: '在呢' }, { role: 'assistant', text: '刚睡醒' }])
+  assert.equal(p.gateway.calls.length, 2, '[沉默] 不发')
+  // 宿主没给人格卡：用兜底人设
+  await w.responder.handle(biliDm('嗨', 'u-owner', { messageId: 'p3' }))
+  assert.match(asked.at(-1).system, /^你是大肥鱼/)
 })

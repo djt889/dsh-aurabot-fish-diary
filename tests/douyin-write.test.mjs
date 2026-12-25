@@ -1858,11 +1858,12 @@ test('sendDm：回显先没有 serverId（还在发），过几轮才拿到 id �
   assert.equal(r.receipt.id, '7450000000000000001')
   assert.equal(opt.pending, 0, '两轮没 id 的回显都等过去了')
   assert.deepEqual(fake.st.typed, ['\n'])
-  // 一直只有回显：照以前的口径算发出（回执 -1），不报结果不明
+  // 一直只有回显（serverId -1）：服务器没确认，判结果不明，不重按回车（2026-12-24 实号：主人没收到）
   const stuck = makeDmWriter({ pending: 1e9 })
   const r2 = await stuck.writer.sendDm(DM('一直没回 id', { idempotencyKey: 'stuck-echo' }))
-  assert.equal(r2.ok, true)
-  assert.equal(r2.receipt.id, '-1')
+  assert.equal(r2.ok, false)
+  assert.equal(r2.code, 'UNKNOWN_SENT')
+  assert.deepEqual(stuck.fake.st.typed, ['\n'])
 })
 
 /* ───────────── 分享卡片（视频页分享面板） ───────────── */
