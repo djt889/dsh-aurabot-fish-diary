@@ -99,7 +99,7 @@ test('autoact：autoShare 开时就算动手开关全关也让模型判断转不
   let reply = '{"like":false,"favorite":false,"follow":false,"comment":"","share":true,"share_why":"切菜那段弹幕都在刷刀呢","comment_pick":2,"order":["comment","video","bad","why","comment"],"why":"好笑"}'
   const ask = async (a) => { asked = a.text; system = a.system; return reply }
   const aa = createAutoAct({ config: { autoShare: true, autoAct: false, write: false }, clock, store, ask })
-  const v = { site: 'bili', videoId: bvid(1), url: 'u', title: '做饭' }
+  const v = { site: 'douyin', videoId: bvid(1), url: 'u', title: '做饭' }
   const comments = [{ text: '[表情包]', likes: 5 }, { text: '第一条', author: 'A', likes: 3 }, { text: '这刀工是在切菜还是在超度', author: 'B', likes: 1200, cid: '7450000000000000001' }]
   const r = await aa.afterView(v, { summary: 's', comments, danmaku: ['12s 刀呢', '13s 哈哈哈哈'] })
   assert.equal(r.share, true, '视频照转')
@@ -111,6 +111,9 @@ test('autoact：autoShare 开时就算动手开关全关也让模型判断转不
   assert.match(system, /不想转就填 0/, '转不转评论它自己定')
   assert.match(asked, /12s 刀呢/, '弹幕进了资料')
   assert.doesNotMatch(asked, /\[表情包\]/, '纯表情不给模型挑')
+  assert.match(system, /B 站转不了评论/)
+  // B 站没有评论卡片：模型挑了也不转，想提就写进那句话
+  assert.equal((await aa.afterView({ ...v, site: 'bili', videoId: bvid(7) }, { summary: 's', comments })).forward, undefined)
   // order 里没列评论、没列那句话：只转视频，评论和那句话都不发
   reply = '{"share":true,"share_why":"好看","comment_pick":2,"order":["video"],"why":"好看"}'
   const r0 = await aa.afterView({ ...v, videoId: bvid(6) }, { summary: 's', comments })

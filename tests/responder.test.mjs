@@ -1137,11 +1137,12 @@ test('主人发抖音视频：像朋友一样先反应再点评；模型说喜�
   assert.deepEqual([shared[0].payload.videoId, shared[0].payload.cid, shared[0].payload.commentText], [DY_ID, '7450000000000000001', '这刀工是在超度'])
   assert.deepEqual(out.reacted, [{ action: 'like', ok: true }, { action: 'forward', ok: true }])
 
-  // 卡片确定没发出去：引用原文发一条文字
+  // 卡片确定没发出去：不贴原文（主人 2026-12-25）
   cardResult = { ok: false, definitelyNotSent: true }
   const w2 = makeWorld({ config: cfg, ask, douyinWrite, understand })
-  await w2.responder.handle(douyinDm(`看看 ${DY_URL}`))
-  assert.equal(w2.gateway.calls.at(-1).payload.text, '「这刀工是在超度」 @网友B')
+  const o2 = await w2.responder.handle(douyinDm(`看看 ${DY_URL}`))
+  assert.deepEqual(w2.gateway.calls.map((c) => c.action), ['dmReply', 'like'])
+  assert.deepEqual(o2.reacted, [{ action: 'like', ok: true }, { action: 'forward', ok: false }])
 
   // 不点赞、不转；点赞开关关着也不点
   reply = '{"reply":"挺可爱的","like":false,"comment_pick":0}'
@@ -1166,8 +1167,8 @@ test('主人发抖音视频：像朋友一样先反应再点评；模型说喜�
   cardResult = { ok: false, definitelyNotSent: true }
   const w6 = makeWorld({ config: cfg, ask, douyinWrite, understand })
   const o6 = await w6.responder.handle(douyinDm(`看看 ${DY_URL}`))
-  assert.deepEqual(w6.gateway.calls.map((c) => [c.action, c.payload?.text ?? '']), [['dmReply', '「这刀工是在超度」 @网友B'], ['dmReply', '你看这条评论 笑死'], ['like', '']])
-  assert.deepEqual(o6.reacted, [{ action: 'forward', ok: true }, { action: 'like', ok: true }])
+  assert.deepEqual(w6.gateway.calls.map((c) => [c.action, c.payload?.text ?? '']), [['dmReply', '你看这条评论 笑死'], ['like', '']])
+  assert.deepEqual(o6.reacted, [{ action: 'forward', ok: false }, { action: 'like', ok: true }])
   assert.match(asked.at(-1).system, /comment_first/)
 })
 
