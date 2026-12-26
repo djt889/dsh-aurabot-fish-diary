@@ -6,6 +6,7 @@
 import { createApp } from '../../../lib/app.mjs'
 import { buildConfig } from '../../../lib/config/index.mjs'
 import { fakeClock } from '../../helpers/fakes.mjs'
+import { fakeBiliApp } from '../../helpers/app-fixtures.mjs'
 import { createFakeSchema } from '../../helpers/fake-schema.mjs'
 
 export const DEFAULTS = buildConfig(createFakeSchema()).defaults
@@ -69,7 +70,7 @@ export async function makeRuntime(overrides = {}) {
     ...overrides,
   }
   const host = makeHost(config)
-  const runtime = createApp({ ctx: host.ctx, config, now: clock.now })
+  const runtime = createApp({ ctx: host.ctx, config, now: clock.now, biliApp: fakeBiliApp('12345', clock) })
   runtime.ctx = host.ctx
   const registered = await runtime.tools.register(host.ctx, runtime)
   return { runtime, host, clock, config, registered }

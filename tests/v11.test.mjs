@@ -107,7 +107,7 @@ function makeAutoAct({ config = {}, decision, execute, douyinWrite } = {}) {
 
 const VIDEO = { site: 'bili', videoId: 'BV1ab411c7de', url: 'https://www.bilibili.com/video/BV1ab411c7de', title: '做饭视频', author: '阿鱼', authorId: '777' }
 
-test('autoact：模型说点赞就点赞并私聊主人；同一视频不重复点；间隔内不动手', async () => {
+test('autoact：模型说点赞就点赞，点赞不私聊主人；同一视频不重复点；间隔内不动手', async () => {
   const t = makeAutoAct()
   await t.store.load?.()
   const r1 = await t.autoact.afterView(VIDEO, { summary: '一道家常菜' })
@@ -115,8 +115,7 @@ test('autoact：模型说点赞就点赞并私聊主人；同一视频不重复�
   assert.equal(t.calls[0].autonomy, true)
   assert.equal(t.calls[0].actor.role, 'self')
   assert.equal(t.calls[0].origin.kind, 'autonomy')
-  assert.equal(t.owner.length, 1)
-  assert.match(t.owner[0].text, /点赞/)
+  assert.equal(t.owner.length, 0, '点一下的动作不发 QQ 通知')
 
   // 间隔内：不动手
   t.clock.advance(1 * MIN)

@@ -1,5 +1,5 @@
 /**
- * B 站 App 通道（0.5.0）：签名、gRPC 帧、扫码绑定落盘、发卡片三态、点赞走 App 与回退网页。全部离线。
+ * B 站 App 通道（0.5.0 起；0.6.0 全走 App）：签名、gRPC 帧、扫码绑定落盘、发卡片三态、点赞只走 App。全部离线。
  */
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
@@ -86,28 +86,29 @@ test('发私信：成功认回执；连接前失败 = 确定没发；连上后�
   assert.match(app.notice().text, /重新扫/)
 })
 
-test('点赞：绑了 App 走 App 接口（aid + like=0），App 明确拒绝就退回网页', async () => {
+test('点赞：只走 App 接口（aid + like=0）；App 明确拒绝就是没点上，不再退回网页', async () => {
   const BVID = 'BV1GJ411x7h7'
   let liked = false
-  const webCalls = []
+  const calls = []
+  let likeReply = { code: 0 }
   const web = async (path, params, opts) => {
-    webCalls.push(path)
+    calls.push([path, opts?.form])
     if (path === '/x/web-interface/archive/has/like') return { code: 0, data: liked ? 1 : 0 }
     if (path === '/x/web-interface/view') return { code: 0, data: { aid: 80433022 } }
-    if (path === '/x/web-interface/archive/like') { liked = true; return { code: 0 } }
+    if (path === 'https://app.bilibili.com/x/v2/view/like') { if (likeReply.code === 0) liked = true; return likeReply }
     return { code: 0, data: {} }
   }
-  const appCalls = []
-  let appReply = { code: 0 }
-  const app = { usable: (mid) => mid === '1001', request: async (url, p) => { appCalls.push([url, p]); if (appReply.code === 0) liked = true; return appReply } }
-  const w = createBiliWrite({ bili: fakeBili({ accounts: ['1001'] }), clock: fakeClock(), biliRequest: web, getBiliApp: () => app })
+  const w = createBiliWrite({ bili: fakeBili({ accounts: ['1001'] }), clock: fakeClock(), biliRequest: web })
   const intent = { action: 'like', target: { site: 'bili', bvid: BVID }, payload: {}, accountRef: { site: 'bili', uid: '1001' } }
   assert.equal((await w.executors().like.execute(intent)).ok, true)
-  assert.deepEqual(appCalls[0], ['https://app.bilibili.com/x/v2/view/like', { aid: '80433022', like: 0 }])
-  assert.ok(!webCalls.includes('/x/web-interface/archive/like'), '走了 App 就不再走网页写')
+  assert.deepEqual(calls.find((c) => c[0].includes('/view/like')), ['https://app.bilibili.com/x/v2/view/like', { aid: '80433022', like: 0 }])
+  assert.ok(!calls.some((c) => c[0] === '/x/web-interface/archive/like'), '不走网页写')
   liked = false
-  appReply = { code: -101, message: '账号未登录' }
-  const w2 = createBiliWrite({ bili: fakeBili({ accounts: ['1001'] }), clock: fakeClock(), biliRequest: web, getBiliApp: () => app })
-  assert.equal((await w2.executors().like.execute({ ...intent, target: { site: 'bili', bvid: 'BV1xx411c7mD' } })).ok, true)
-  assert.ok(webCalls.includes('/x/web-interface/archive/like'), 'App 明确拒绝后退回网页')
+  calls.length = 0
+  likeReply = { code: -101, message: '账号未登录' }
+  const w2 = createBiliWrite({ bili: fakeBili({ accounts: ['1001'] }), clock: fakeClock(), biliRequest: web })
+  const r2 = await w2.executors().like.execute({ ...intent, target: { site: 'bili', bvid: 'BV1xx411c7mD' } })
+  assert.equal(r2.definitelyNotSent, true)
+  assert.equal(r2.code, 'PLATFORM_LOGIN')
+  assert.ok(!calls.some((c) => c[0] === '/x/web-interface/archive/like'), 'App 拒绝后也不退回网页')
 })

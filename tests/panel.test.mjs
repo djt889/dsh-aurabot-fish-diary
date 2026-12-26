@@ -367,7 +367,7 @@ test('账号管理：脱敏状态与所选账号，不暴露完整 UID / cookie'
   assert.equal(st.accounts.qq.bound, true)
   assert.equal(st.accounts.qq.instance, 'in***-1')
   assert.equal(st.accounts.qq.owner, 'ow***-1')
-  assert.equal(st.accounts.loginHint.includes('不保存任何登录凭据'), true)
+  assert.equal(st.accounts.loginHint.includes('只存在本机'), true)
   const json = JSON.stringify(st.accounts)
   assert.equal(json.includes('12345678'), false)
   assert.equal(json.includes('dy-9876'), false)
@@ -1531,7 +1531,8 @@ test('账号卡片：主人面板显示登录按钮，非主人不显示', () =>
   const core = loadCore()
   const base = { viewer: { role: 'owner', panel: true, canApprove: true }, accounts: { items: [{ site: 'bili', label: 'B 站', stateText: '未登录', tone: 'warn' }, { site: 'douyin', label: '抖音', stateText: '已登录', tone: 'ok' }] } }
   const html = JSON.stringify(core.renderPage('accounts', base, { status: 'ready' }))
-  assert.ok(html.includes('扫码登录 B 站'))
+  assert.ok(html.includes('绑定 B 站 App'))
+  assert.ok(html.includes('\"data-login-site\":\"biliapp\"'), 'B 站按钮直接走 App 绑定')
   assert.ok(html.includes('重新扫码登录'))
   assert.ok(html.includes('data-login-site'))
   assert.ok(html.includes('data-login-verify'))

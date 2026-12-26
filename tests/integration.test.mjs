@@ -61,7 +61,8 @@ test('B 站点赞端到端：群友申请 → 主人批准 → 网关 → 真 bi
   runtime.accounts.biliRequest = async (path, query = {}, opts = {}) => {
     calls.push({ path, query, opts })
     if (path.includes('/archive/has/like')) return { code: 0, message: '0', data: { like: liked ? 1 : 0 } }
-    if (path.includes('/archive/like')) { liked = true; return { code: 0, message: '0', data: {} } }
+    if (path === '/x/web-interface/view') return { code: 0, message: '0', data: { aid: 170001 } }
+    if (path.includes('/view/like')) { liked = true; return { code: 0, message: '0', data: {} } }
     return { code: 0, message: '0', data: {} }
   }
 
@@ -93,12 +94,12 @@ test('B 站点赞端到端：群友申请 → 主人批准 → 网关 → 真 bi
   assert.equal(job.receipt.at, clock.now())
 
   // 只写一次：读回前状态 1 次、写 1 次（无重试）、读回后确认 1 次
-  const writes = calls.filter((c) => c.path.includes('/archive/like') && c.path.includes('/like') && !c.path.includes('has/like'))
+  const writes = calls.filter((c) => c.path.includes('/view/like'))
   assert.equal(writes.length, 1, JSON.stringify(calls.map((c) => [c.path, c.opts?.method])))
   const w = writes[0]
   assert.equal(w.opts.method, 'POST')
-  assert.equal(String(w.opts.form?.bvid || w.query?.bvid), 'BV1xx411c7mD')
-  assert.equal(Number(w.opts.form?.like ?? 1), 1)
+  assert.equal(String(w.opts.form?.aid), '170001')
+  assert.equal(Number(w.opts.form?.like), 0)
   assert.ok(calls.filter((c) => c.path.includes('has/like')).length >= 2)
 
   // 4) job.done → social 入账（真实接线，事件回调是异步记账，等一下）
@@ -118,7 +119,8 @@ test('主人自己让它点赞：只看开关，直接执行，不用再批', as
   let liked = false
   runtime.accounts.biliRequest = async (path) => {
     if (path.includes('/archive/has/like')) return { code: 0, message: '0', data: { like: liked ? 1 : 0 } }
-    if (path.includes('/archive/like')) { liked = true; return { code: 0, message: '0', data: {} } }
+    if (path === '/x/web-interface/view') return { code: 0, message: '0', data: { aid: 170001 } }
+    if (path.includes('/view/like')) { liked = true; return { code: 0, message: '0', data: {} } }
     return { code: 0, message: '0', data: {} }
   }
   const req = await callTool(host, ownerWhere(), 'fish_request_action', { action: 'like', url: BILI_URL })
@@ -291,14 +293,22 @@ test('分享卡片：QQ 上 B 站视频发小程序卡片、抖音视频发封�
   assert.equal(r3.status, 'done', JSON.stringify(r3))
   assert.deepEqual(sent.map((s) => s[0]), ['private', 'private'])
 
-  // 4) B 站私信：不发封面图，只发一条「《标题》+ 链接」文字（msg_type 1）
+  // 4) B 站私信（走 App）：拿不到视频详情发不了卡片时，只发一条「《标题》+ 链接」文字（msg_type 1）
   const calls = []
-  runtime.accounts.biliRequest = async (path, query, opts) => { calls.push(opts.form); return { code: 0, data: { msg_key: `mk_${calls.length}` } } }
+  runtime.accounts.biliApp.sendMsg = async (m) => { calls.push(m); return { ok: true, receipt: { id: `mk_${calls.length}`, at: clock.now() } } }
   const r4 = await share({ platform: 'bili', kind: 'dm', chatId: '90001' }, biliVideo, 'card-bili-dm')
   assert.equal(r4.status, 'done', JSON.stringify(r4))
-  assert.deepEqual(calls.map((f) => Number(f['msg[msg_type]'])), [1])
-  assert.deepEqual(JSON.parse(calls[0]['msg[content]']), { content: '《小猫打哈欠》\n' + BILI_URL })
+  assert.deepEqual(calls.map((m) => m.msgType), [1])
+  assert.deepEqual(calls[0].content, { content: '《小猫打哈欠》\n' + BILI_URL })
   assert.equal(r4.receipt.id, 'mk_1')
+  // 拿得到视频详情就发 App 真视频卡片（msg_type 7）
+  calls.length = 0
+  runtime.accounts.biliRequest = async () => ({ code: 0, data: { aid: 170001, title: '小猫打哈欠', pic: 'https://i1.hdslb.com/x.jpg', owner: { name: '铲屎官' } } })
+  const r4b = await share({ platform: 'bili', kind: 'dm', chatId: '90001' }, biliVideo, 'card-bili-dm-app')
+  assert.equal(r4b.status, 'done', JSON.stringify(r4b))
+  assert.deepEqual(calls.map((m) => m.msgType), [7])
+  assert.equal(calls[0].content.id, 170001)
+  assert.equal(calls[0].content.bvid, 'BV1xx411c7mD')
 
   // 5) 抖音私信：抖音视频先走分享面板；面板没打开（确定没发）才改发文字；点了但不确定就不补发
   const SEC = 'MS4wLjABAAAAownerSecUid'
@@ -370,26 +380,27 @@ test('分享观后感：三个渠道卡片发出后补一条评语；评语失�
   await share(qq, { ...biliVideo, reason: '浏览时觉得不错：小猫打哈欠' }, 'note-qq-none')
   assert.deepEqual(sent.map((s) => s[0]), ['internal', 'private'])
 
-  // B 站私信：链接一条 + 评语一条，回执认链接那条；评语失败不改结果
+  // B 站私信（走 App）：链接一条 + 评语一条，回执认链接那条；评语失败不改结果
   const calls = []
-  let noteCode = 0
-  runtime.accounts.biliRequest = async (path, query, opts) => {
-    calls.push(opts.form)
-    return calls.length === 2 && noteCode ? { code: noteCode, message: '拒' } : { code: 0, data: { msg_key: `mk_${calls.length}` } }
+  let noteRefused = false
+  const okMsg = () => ({ ok: true, receipt: { id: `mk_${calls.length}`, at: clock.now() } })
+  runtime.accounts.biliApp.sendMsg = async (m) => {
+    calls.push(m)
+    return calls.length === 2 && noteRefused ? { ok: false, definitelyNotSent: true, code: 'PLATFORM_REFUSED', message: '拒' } : okMsg()
   }
   const bili = { platform: 'bili', kind: 'dm', chatId: '90001' }
   const r2 = await share(bili, biliVideo, 'note-bili')
   assert.equal(r2.status, 'done', JSON.stringify(r2))
-  assert.deepEqual(calls.map((f) => JSON.parse(f['msg[content]']).content), ['《小猫打哈欠》\n' + BILI_URL, NOTE])
+  assert.deepEqual(calls.map((m) => m.content.content), ['《小猫打哈欠》\n' + BILI_URL, NOTE])
   assert.equal(r2.receipt.id, 'mk_1')
   calls.length = 0
-  noteCode = -400
+  noteRefused = true
   const r2b = await share(bili, biliVideo, 'note-bili-fail')
   assert.equal(r2b.status, 'done', JSON.stringify(r2b))
   assert.equal(r2b.receipt.id, 'mk_1')
-  // 链接那条没回执（不确定）就不补评语
+  // 链接那条结果不明就不补评语
   calls.length = 0
-  runtime.accounts.biliRequest = async (path, query, opts) => { calls.push(opts.form); return { code: 0, data: {} } }
+  runtime.accounts.biliApp.sendMsg = async (m) => { calls.push(m); return { ok: false, sent: true, code: 'UNKNOWN_SENT', message: '不确定' } }
   assert.equal((await share(bili, biliVideo, 'note-bili-unknown')).status, 'unknown')
   assert.equal(calls.length, 1)
 
@@ -451,19 +462,20 @@ test('分享观后感：三个渠道卡片发出后补一条评语；评语失�
 
   // B 站私信带评论：B 站没有评论卡片，只发理由和链接，不贴评论原文（主人 2026-12-25），回执认链接那条
   calls.length = 0
-  runtime.accounts.biliRequest = async (path, query, opts) => { calls.push(opts.form); return { code: 0, data: { msg_key: `mk_${calls.length}` } } }
+  runtime.accounts.biliApp.sendMsg = async (m) => { calls.push(m); return okMsg() }
   const r3 = await share(bili, { ...biliVideo, comment: true, commentText: '这刀工是在超度', order: ['why', 'video'] }, 'cmt-bili')
   assert.equal(r3.receipt.id, 'mk_2', '回执认视频那条')
-  assert.deepEqual(calls.map((f) => JSON.parse(f['msg[content]']).content), [NOTE, '《小猫打哈欠》\n' + BILI_URL], '评论不贴原文')
+  assert.deepEqual(calls.map((m) => m.content.content), [NOTE, '《小猫打哈欠》\n' + BILI_URL], '评论不贴原文')
 })
 
-test('新增执行器 dmReply / dmSendVideo：经真实 router → gateway → B 站 send_msg；成功只认 msg_key，未知/拒绝不重试', async () => {
+test('新增执行器 dmReply / dmSendVideo：经真实 router → gateway → B 站 App 私信；未知/拒绝不重试', async () => {
   const { runtime, host, clock } = await makeAppRuntime({ write: true, dmAutoReply: true, dmAutoSendVideo: true, accountUid: '12345' })
   const calls = []
   const inbound = { platform: 'bili', kind: 'dm', chatId: '2002', senderId: '2002', messageId: 'msg-in-1', at: clock.now() }
-  let next = { code: 0, data: { msg_key: 'mk_1' } }
-  runtime.accounts.biliRequest = async (path, query = {}, opts = {}) => {
-    calls.push({ path, query, opts })
+  const ok = (id) => ({ ok: true, receipt: { id, at: clock.now() } })
+  let next = ok('mk_1')
+  runtime.accounts.biliApp.sendMsg = async (m) => {
+    calls.push(m)
     if (next instanceof Error) throw next
     return next
   }
@@ -476,35 +488,26 @@ test('新增执行器 dmReply / dmSendVideo：经真实 router → gateway → B
   assert.equal(r1.action, 'dmReply')
   assert.equal(r1.receipt, 'mk_1')
   assert.equal(calls.length, 1)
-  assert.equal(calls[0].path, 'https://api.vc.bilibili.com/web_im/v1/web_im/send_msg')
-  assert.equal(calls[0].opts.method, 'POST')
-  // 真实接口形状（2026-12-22 实号验证）：msg[...] 字段，正文是 {"content":...}
-  assert.equal(calls[0].opts.accountUid, '12345')
-  assert.equal(String(calls[0].opts.form['msg[sender_uid]']), '12345')
-  assert.equal(String(calls[0].opts.form['msg[receiver_id]']), '2002')
-  assert.equal(Number(calls[0].opts.form['msg[receiver_type]']), 1)
-  assert.equal(Number(calls[0].opts.form['msg[msg_type]']), 1)
-  assert.match(String(calls[0].opts.form['msg[dev_id]']), /^[0-9A-F-]{36}$/)
-  assert.deepEqual(JSON.parse(calls[0].opts.form['msg[content]']), { content: '你好呀，谢谢你的消息～' })
+  // App 私信（2026-12-25 实号验证）：文字是 msg_type 1，正文 {"content":...}
+  assert.deepEqual(calls[0], { receiver: '2002', msgType: 1, content: { content: '你好呀，谢谢你的消息～' } })
   assert.equal(host.sent.length, 0, 'B 站私信不该掉头走 QQ 宿主发送')
 
-  // 2) 私信发视频（真实 router.replyVideo → dmSendVideo；B 站强制文本）
-  next = { code: 0, data: { msg_key: 'mk_2' } }
+  // 2) 私信发视频（真实 router.replyVideo → dmSendVideo；拿不到视频详情时退成文字）
+  next = ok('mk_2')
   const r2 = await runtime.router.replyVideo(env, { title: '小猫打哈欠', author: '铲屎官', url: BILI_URL, bvid: 'BV1xx411c7mD', site: 'bili', duration: 12 })
   assert.equal(r2.ok, true, JSON.stringify(r2))
   assert.equal(r2.action, 'dmSendVideo')
   assert.equal(r2.receipt, 'mk_2')
   assert.equal(r2.via, 'text')
   assert.equal(calls.length, 2)
-  assert.equal(calls[1].path, 'https://api.vc.bilibili.com/web_im/v1/web_im/send_msg')
-  assert.equal(String(calls[1].opts.form['msg[receiver_id]']), '2002')
-  const sent2 = JSON.parse(calls[1].opts.form['msg[content]']).content
+  assert.equal(calls[1].receiver, '2002')
+  const sent2 = calls[1].content.content
   assert.ok(sent2.includes('小猫打哈欠'))
   assert.ok(sent2.includes('BV1xx411c7mD') || sent2.includes(BILI_URL))
 
-  // 3) 成功响应缺 msg_key → unknown，不宣称已发，也不重试
+  // 3) App 说结果不明 → unknown，不宣称已发，也不重试
   const before = calls.length
-  next = { code: 0, data: {} }
+  next = { ok: false, sent: true, code: 'UNKNOWN_SENT', message: '不确定' }
   const u1 = await runtime.gateway.execute({
     action: 'dmReply', origin: inbound, target: { site: 'bili', kind: 'dm', chatId: '2002' }, payload: { text: '在吗' },
     actor: { role: 'stranger', userId: '2002', platform: 'bili' }, idempotencyKey: 'dm-unknown-key-1',
@@ -513,8 +516,8 @@ test('新增执行器 dmReply / dmSendVideo：经真实 router → gateway → B
   assert.equal(u1.reason.code, 'UNKNOWN_SENT')
   assert.equal(calls.length - before, 1, '缺回执只发一次，不重试')
 
-  // 4) 平台明确拒绝（白名单内的业务拒绝码 12015）→ failed PLATFORM_REFUSED，只发一次
-  next = { code: 12015, message: '对方设置了不接收私信' }
+  // 4) 平台明确拒绝 → failed PLATFORM_REFUSED，只发一次
+  next = { ok: false, definitelyNotSent: true, code: 'PLATFORM_REFUSED', message: '对方设置了不接收私信' }
   const f1 = await runtime.gateway.execute({
     action: 'dmReply', origin: inbound, target: { site: 'bili', kind: 'dm', chatId: '2002' }, payload: { text: '再试一次？' },
     actor: { role: 'stranger', userId: '2002', platform: 'bili' }, idempotencyKey: 'dm-rejected-1',
@@ -532,7 +535,7 @@ test('新增执行器 dmReply / dmSendVideo：经真实 router → gateway → B
   assert.equal(u2.status, 'unknown')
   assert.equal(u2.reason.code, 'UNKNOWN_SENT')
   assert.equal(calls.length - before, 3, '断线结果不明，不能自动重试')
-  next = { code: 0, data: { msg_key: 'mk_ok_again' } }
+  next = ok('mk_ok_again')
 
   // 6) 缺收件人 → 语义校验直接拒绝（INVALID_INPUT），不调用 biliRequest，不触发降级
   const before2 = calls.length

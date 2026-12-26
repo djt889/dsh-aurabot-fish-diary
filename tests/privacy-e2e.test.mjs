@@ -12,7 +12,7 @@ import { join } from 'node:path'
 import { createApp } from '../lib/app.mjs'
 import { EVENTS } from '../lib/core/bus.mjs'
 import { hash12 } from '../lib/core/ids.mjs'
-import { DEFAULTS, makeAppHost, callTool, ownerWhere } from './helpers/app-fixtures.mjs'
+import { DEFAULTS, makeAppHost, callTool, ownerWhere, fakeBiliApp } from './helpers/app-fixtures.mjs'
 import { fakeClock, tempDir } from './helpers/fakes.mjs'
 
 // ── 样本（全部是假凭据/假手机号/假私信正文；任何一面都不应出现原文） ─────────────────────
@@ -86,7 +86,7 @@ function buildWorld(dir, overrides = {}) {
   }
   const host = makeAppHost(config, {})
   host.dataDir = () => dir
-  const runtime = createApp({ ctx: host.ctx, config, now: clock.now })
+  const runtime = createApp({ ctx: host.ctx, config, now: clock.now, biliApp: fakeBiliApp('12345', clock) })
   runtime.ctx = host.ctx
   const events = []
   for (const name of EVENTS) {
@@ -141,9 +141,9 @@ test('fix7 端到端：分享/待办/平台私信/QQ/降级/recordAttempt 七面
 
   // 假 B 站接口：私信回复只回假回执，不联网。
   let biliCalls = 0
-  runtime.accounts.biliRequest = async () => {
+  runtime.accounts.biliApp.sendMsg = async () => {
     biliCalls += 1
-    return { code: 0, data: { msg_key: 'mk-e2e-' + biliCalls } }
+    return { ok: true, receipt: { id: 'mk-e2e-' + biliCalls, at: clock.now() } }
   }
 
   // ── 1) 分享：标题/作者/简介/封面/原因/提醒消息全带样本；视频 URL 也带 token[] ──────────────

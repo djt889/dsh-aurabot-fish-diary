@@ -20,6 +20,8 @@ const MSGFEED = fixture('msgfeed-at.json')
 const UID = '1001'
 const OWN_UID = '999000111'
 const BVID = 'BV1GJ411x7h7'
+const LIKE_APP = 'https://app.bilibili.com/x/v2/view/like'
+const COIN_APP = 'https://app.bilibili.com/x/v2/view/coin/add'
 
 function delivery(message, outcome = 'rejected', apiCode) {
   const e = new Error(message)
@@ -452,6 +454,8 @@ function makeWeb(script = {}) {
     const handler = script[path]
     if (typeof handler === 'function') return handler(params, opts, calls)
     if (handler !== undefined) return handler
+    // App 写接口只认 aid：没脚本时视频详情给个固定 aid/cid
+    if (path === '/x/web-interface/view') return { code: 0, message: '0', data: { aid: 170001, cid: 2 } }
     return { code: 0, message: '0', data: {} }
   }
   fn.calls = calls
@@ -462,7 +466,7 @@ test('like：先读 has/like → POST like → 读回 true → ok；路径/参�
   let liked = false
   const web = makeWeb({
     '/x/web-interface/archive/has/like': () => ({ code: 0, data: { like: liked ? 1 : 0 } }),
-    '/x/web-interface/archive/like': (p, o) => { liked = o.form.like === 1; return { code: 0, data: null } },
+    [LIKE_APP]: (p, o) => { liked = o.form.like === 0; return { code: 0, data: null } },
   })
   const { bili } = makeBili()
   const clock = fakeClock()
@@ -471,11 +475,11 @@ test('like：先读 has/like → POST like → 读回 true → ok；路径/参�
   assert.equal(res.ok, true)
   assert.match(res.receipt.id, /^bili:like:/)
   assert.equal(res.receipt.at, clock.now())
-  assert.deepEqual(web.calls.map((c) => c.path), ['/x/web-interface/archive/has/like', '/x/web-interface/archive/like', '/x/web-interface/archive/has/like'])
+  assert.deepEqual(web.calls.map((c) => c.path), ['/x/web-interface/archive/has/like', '/x/web-interface/view', LIKE_APP, '/x/web-interface/archive/has/like'])
   assert.deepEqual(web.calls[0].opts, { signed: false, method: 'GET', accountUid: UID })
   assert.deepEqual(web.calls[0].params, { bvid: BVID })
-  assert.deepEqual(web.calls[1].opts, { signed: false, method: 'POST', form: { bvid: BVID, like: 1 }, accountUid: UID })
-  assert.deepEqual(web.calls[1].params, {})
+  assert.deepEqual(web.calls[2].opts, { signed: false, method: 'POST', form: { aid: '170001', like: 0 }, accountUid: UID })
+  assert.deepEqual(web.calls[2].params, {})
 })
 
 test('like：已点赞 → 幂等成功，不调用写接口', async () => {
@@ -499,7 +503,7 @@ test('like：写返回 -401 验证码 / -352 风控 / -101 未登录 → definit
   for (const [reply, code, category] of cases) {
     const web = makeWeb({
       '/x/web-interface/archive/has/like': { code: 0, data: { like: 0 } },
-      '/x/web-interface/archive/like': reply,
+      [LIKE_APP]: reply,
     })
     const { bili } = makeBili()
     const w = createBiliWrite({ bili, clock: fakeClock(), biliRequest: web })
@@ -513,7 +517,7 @@ test('like：写返回 -401 验证码 / -352 风控 / -101 未登录 → definit
   // 写成功但读回仍未点赞 → uncertain
   const web2 = makeWeb({
     '/x/web-interface/archive/has/like': { code: 0, data: { like: 0 } },
-    '/x/web-interface/archive/like': { code: 0, data: null },
+    [LIKE_APP]: { code: 0, data: null },
   })
   const m = makeBili()
   const w2 = createBiliWrite({ bili: m.bili, clock: fakeClock(), biliRequest: web2 })
@@ -527,7 +531,7 @@ test('like：写请求抛超时 → 读回核对；读回已点赞算成功，�
   let liked = false
   const web = makeWeb({
     '/x/web-interface/archive/has/like': () => ({ code: 0, data: { like: liked ? 1 : 0 } }),
-    '/x/web-interface/archive/like': () => { liked = true; throw Object.assign(new Error('timed out'), { name: 'TimeoutError' }) },
+    [LIKE_APP]: () => { liked = true; throw Object.assign(new Error('timed out'), { name: 'TimeoutError' }) },
   })
   const m = makeBili()
   const w = createBiliWrite({ bili: m.bili, clock: fakeClock(), biliRequest: web })
@@ -538,7 +542,7 @@ test('like：写请求抛超时 → 读回核对；读回已点赞算成功，�
 
   const web2 = makeWeb({
     '/x/web-interface/archive/has/like': { code: 0, data: { like: 0 } },
-    '/x/web-interface/archive/like': () => { throw Object.assign(new Error('timed out'), { name: 'TimeoutError' }) },
+    [LIKE_APP]: () => { throw Object.assign(new Error('timed out'), { name: 'TimeoutError' }) },
   })
   const w2 = createBiliWrite({ bili: makeBili().bili, clock: fakeClock(), biliRequest: web2 })
   const r2 = await w2.executors().like.execute(intent('like'))
@@ -560,7 +564,7 @@ test('like/favorite/follow：写成功但平台读接口晚一两秒才更新 �
   const sleep = async (ms) => { waits.push(ms) }
   const web = makeWeb({
     '/x/web-interface/archive/has/like': () => ({ code: 0, data: { like: reads++ >= 2 ? 1 : 0 } }),
-    '/x/web-interface/archive/like': { code: 0, data: null },
+    [LIKE_APP]: { code: 0, data: null },
   })
   const w = createBiliWrite({ bili: makeBili().bili, clock: fakeClock(), biliRequest: web, sleep })
   const res = await w.executors().like.execute(intent('like'))
@@ -687,14 +691,14 @@ test('coin：1 枚与 2 枚 → 先读已投数 → POST coin/add(multiply) → 
     let multiply = 0
     const web = makeWeb({
       '/x/web-interface/archive/coins': () => ({ code: 0, data: { multiply } }),
-      '/x/web-interface/coin/add': (p, o) => { multiply += Number(o.form.multiply); return { code: 0, data: null } },
+      [COIN_APP]: (p, o) => { multiply += Number(o.form.multiply); return { code: 0, data: null } },
     })
     const w = createBiliWrite({ bili: makeBili().bili, clock: fakeClock(), biliRequest: web, config: { coinEnabled: true } })
     const res = await w.executors().coin.execute(intent('coin', { payload: { coins } }))
     assert.equal(res.ok, true, String(coins))
     assert.match(res.receipt.id, new RegExp(':coin:.*:' + coins + ':ok$'))
-    const write = web.calls.find((c) => c.path === '/x/web-interface/coin/add')
-    assert.deepEqual(write.opts, { signed: false, method: 'POST', form: { bvid: BVID, multiply: coins, select_like: 0 }, accountUid: UID })
+    const write = web.calls.find((c) => c.path === COIN_APP)
+    assert.deepEqual(write.opts, { signed: false, method: 'POST', form: { aid: '170001', multiply: coins, select_like: 0 }, accountUid: UID })
   }
   // 已投 2 枚 → 不再投
   const web2 = makeWeb({ '/x/web-interface/archive/coins': { code: 0, data: { multiply: 2 } } })
@@ -714,18 +718,18 @@ test('coin：1 枚与 2 枚 → 先读已投数 → POST coin/add(multiply) → 
 test('coin：-401 人机验证 → definitelyNotSent PLATFORM_VERIFY(captcha)，不重试；34002 硬币不足 → PLATFORM_REFUSED', async () => {
   const web = makeWeb({
     '/x/web-interface/archive/coins': { code: 0, data: { multiply: 0 } },
-    '/x/web-interface/coin/add': { code: -401, message: '请求被拦截' },
+    [COIN_APP]: { code: -401, message: '请求被拦截' },
   })
   const w = createBiliWrite({ bili: makeBili().bili, clock: fakeClock(), biliRequest: web, config: { coinEnabled: true } })
   const r = await w.executors().coin.execute(intent('coin', { payload: { coins: 1 } }))
   assert.equal(r.definitelyNotSent, true)
   assert.equal(r.code, 'PLATFORM_VERIFY')
   assert.equal(r.category, 'captcha')
-  assert.equal(web.calls.filter((c) => c.path === '/x/web-interface/coin/add').length, 1)
+  assert.equal(web.calls.filter((c) => c.path === COIN_APP).length, 1)
 
   const web2 = makeWeb({
     '/x/web-interface/archive/coins': { code: 0, data: { multiply: 0 } },
-    '/x/web-interface/coin/add': { code: 34002, message: '硬币不足' },
+    [COIN_APP]: { code: 34002, message: '硬币不足' },
   })
   const w2 = createBiliWrite({ bili: makeBili().bili, clock: fakeClock(), biliRequest: web2, config: { coinEnabled: true } })
   const r2 = await w2.executors().coin.execute(intent('coin', { payload: { coins: 1 } }))
@@ -791,7 +795,7 @@ test('R3 统一三态：web 写通道 send 阶段只认白名单拒绝码；-500
     // like：写 POST 返回表外/服务端码 → 不确定
     const webLike = makeWeb({
       '/x/web-interface/archive/has/like': () => ({ code: 0, data: { like: 0 } }),
-      '/x/web-interface/archive/like': reply,
+      [LIKE_APP]: reply,
     })
     const wLike = createBiliWrite({ bili: makeBili().bili, clock: fakeClock(), biliRequest: webLike })
     const like = await wLike.executors().like.execute(intent('like'))
@@ -799,7 +803,7 @@ test('R3 统一三态：web 写通道 send 阶段只认白名单拒绝码；-500
     assert.equal(like.uncertain, true, tag)
     assert.equal(like.definitelyNotSent, false, tag)
     assert.equal(like.code, 'UNKNOWN_SENT', tag)
-    assert.equal(webLike.calls.filter((c) => c.path === '/x/web-interface/archive/like').length, 1, '结果不明只发一次，不自动重试')
+    assert.equal(webLike.calls.filter((c) => c.path === LIKE_APP).length, 1, '结果不明只发一次，不自动重试')
 
     // favorite：写 POST 同类码 → 不确定
     const webFav = makeWeb({
@@ -815,13 +819,13 @@ test('R3 统一三态：web 写通道 send 阶段只认白名单拒绝码；-500
     // coin：写 POST 同类码 → 不确定
     const webCoin = makeWeb({
       '/x/web-interface/archive/coins': { code: 0, data: { multiply: 0 } },
-      '/x/web-interface/coin/add': reply,
+      [COIN_APP]: reply,
     })
     const wCoin = createBiliWrite({ bili: makeBili().bili, clock: fakeClock(), biliRequest: webCoin, config: { coinEnabled: true } })
     const coin = await wCoin.executors().coin.execute(intent('coin', { payload: { coins: 1 } }))
     assert.equal(coin.uncertain, true, tag)
     assert.equal(coin.definitelyNotSent, false, tag)
-    assert.equal(webCoin.calls.filter((c) => c.path === '/x/web-interface/coin/add').length, 1)
+    assert.equal(webCoin.calls.filter((c) => c.path === COIN_APP).length, 1)
 
     // danmaku：写 POST 同类码 → 不确定
     const webDm = makeWeb({
@@ -838,7 +842,7 @@ test('R3 统一三态：web 写通道 send 阶段只认白名单拒绝码；-500
   // 白名单码仍是确定没发出（-401 验证码），与旧行为一致
   const webOk = makeWeb({
     '/x/web-interface/archive/has/like': { code: 0, data: { like: 0 } },
-    '/x/web-interface/archive/like': { code: -401, message: '请求被拦截' },
+    [LIKE_APP]: { code: -401, message: '请求被拦截' },
   })
   const wOk = createBiliWrite({ bili: makeBili().bili, clock: fakeClock(), biliRequest: webOk })
   const ok = await wOk.executors().like.execute(intent('like'))
@@ -859,7 +863,7 @@ test('HARD_MAX：与 bili.md §7.1 对齐（like 20/favorite 20/follow 10/total 
   let liked = 0
   const web = makeWeb({
     '/x/web-interface/archive/has/like': () => ({ code: 0, data: { like: liked } }),
-    '/x/web-interface/archive/like': () => { liked = 1; return { code: 0, data: null } },
+    [LIKE_APP]: () => { liked = 1; return { code: 0, data: null } },
   })
   const w = createBiliWrite({ bili: makeBili().bili, clock: fakeClock(), biliRequest: web })
   const t = { site: 'bili', bvid: 'BV1GJ411x7h7' }
@@ -1229,7 +1233,8 @@ test('网关集成：经审批的群友评论 → bili-write 执行 → job done
   web.calls.length = 0
   const script = {
     '/x/web-interface/archive/has/like': () => ({ code: 0, data: { like: liked } }),
-    '/x/web-interface/archive/like': () => { liked = 1; return { code: 0, data: null } },
+    '/x/web-interface/view': () => ({ code: 0, data: { aid: 170001, cid: 2 } }),
+    [LIKE_APP]: () => { liked = 1; return { code: 0, data: null } },
   }
   const web2 = async (path, params, opts) => { web.calls.push({ path, params, opts }); const h = script[path]; return h ? h() : { code: 0, data: {} } }
   const writer2 = createBiliWrite({ bili, clock: fakeClock(), biliRequest: web2 })
@@ -1283,7 +1288,7 @@ test('W1 biliRequest 的 PlatformError 分类：auth/verify/restricted/rate_limi
     let n = 0
     const web = makeWeb({
       '/x/web-interface/archive/has/like': () => ({ code: 0, data: { like: 0 } }),
-      '/x/web-interface/archive/like': () => { n += 1; throw err },
+      [LIKE_APP]: () => { n += 1; throw err },
     })
     const w = createBiliWrite({ bili: makeBili().bili, clock: fakeClock(), biliRequest: web })
     const res = await w.executors().like.execute(intent('like'))

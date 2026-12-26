@@ -147,7 +147,7 @@ function makeAct({ config = {}, decision, comments, collect, see } = {}) {
   return { autoact: createAutoAct(deps), t, clock, store, deps }
 }
 
-test('autoact：评论区表情包在同一次模型调用里挑（按点赞排序），收藏成功记活动、告诉主人', async () => {
+test('autoact：评论区表情包在同一次模型调用里挑（按点赞排序），收藏成功记活动、不打扰主人', async () => {
   const w = makeAct({ see: true })
   const r = await w.autoact.afterView(VIDEO, { summary: '猫' }, { round: {} })
   assert.equal(w.t.asks.length, 1, '不新增模型调用')
@@ -161,7 +161,7 @@ test('autoact：评论区表情包在同一次模型调用里挑（按点赞排�
   assert.equal(w.t.collects[0].target.videoId, VIDEO_ID)
   assert.equal(w.t.records[0].kind, 'collectSticker')
   assert.equal(w.t.records[0].targetId, SID(11))
-  assert.match(w.t.owner[0].text, /收藏了评论区的一个表情包（一只猫翻白眼）/)
+  assert.equal(w.t.owner.length, 0, '收表情不发 QQ 通知')
   assert.equal(w.autoact.today().sticker, 1)
   assert.equal(w.autoact.today().total, 0, '表情包单独计数，不占点赞评论的总额度')
 })

@@ -13,7 +13,7 @@ import { hash12, stableKey } from '../lib/core/ids.mjs'
 import { redactText } from '../lib/notify/redact.mjs'
 import { openStore } from '../lib/store/index.mjs'
 import { createMemory } from '../lib/memory/index.mjs'
-import { DEFAULTS, makeAppHost, makeAppRuntime } from './helpers/app-fixtures.mjs'
+import { DEFAULTS, makeAppHost, makeAppRuntime, fakeBiliApp } from './helpers/app-fixtures.mjs'
 import { makeRuntime, callTool, ownerWhere } from './fixtures/tools/harness.mjs'
 import { fakeClock, tempDir } from './helpers/fakes.mjs'
 import { openTempStore, tempStoreFile } from './fixtures/policy/store.mjs'
@@ -260,7 +260,8 @@ test('fix8 A2 直发脱敏：router.replyText/replyVideo 与 presenter 输出掩
   const rawW = await makeRuntime({ write: true, comment: true, reply: true })
   const rawText = `评论原话 手机 ${PHONE} Cookie: ${CK} 正常结尾`
   let got = null
-  rawW.runtime.gateway.registerExecutor('comment', {
+  // B 站 provider 常驻后工具层会注册精确的 bili:comment，这里按同一个键覆盖
+  rawW.runtime.gateway.registerExecutor('bili:comment', {
     async execute(intent) {
       got = intent
       return { ok: true, receipt: { id: 'rcpt-f8-raw-1', at: 1700000000000 } }
@@ -327,7 +328,7 @@ test('fix8 N-2 平台私信入站/降级：inbox 只留 hash12、事件无 sende
   }
   const host = makeAppHost(config, {})
   host.dataDir = () => dir
-  const runtime = createApp({ ctx: host.ctx, config, now: clock.now })
+  const runtime = createApp({ ctx: host.ctx, config, now: clock.now, biliApp: fakeBiliApp('12345', clock) })
   runtime.ctx = host.ctx
   const events = []
   for (const name of EVENTS) runtime.bus.on(name, (payload) => events.push({ event: name, json: safeJson(payload) }))

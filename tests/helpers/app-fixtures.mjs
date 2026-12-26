@@ -94,10 +94,25 @@ export async function makeAppRuntime(overrides = {}, opts = {}) {
     ...overrides,
   }
   const host = makeAppHost(config, opts)
-  const runtime = createApp({ ctx: host.ctx, config, now: clock.now })
+  const biliApp = opts.biliApp ?? fakeBiliApp((opts.accounts ?? ['12345'])[0] || '', clock)
+  const runtime = createApp({ ctx: host.ctx, config, now: clock.now, biliApp })
   runtime.ctx = host.ctx
   const registered = opts.noTools ? null : await runtime.tools.register(host.ctx, runtime)
   return { runtime, host, clock, config, registered }
+}
+
+/** 假 B 站 App：绑定的就是 mid；请求由测试替换 runtime.accounts.biliRequest / biliApp.sendMsg 接住，不联网。 */
+export function fakeBiliApp(mid, clock) {
+  return {
+    info: () => ({ bound: !!mid, usable: !!mid, mid, expiresAt: 0, broken: '' }),
+    usable: () => !!mid,
+    notice: () => null,
+    request: async () => ({ code: 0, data: {} }),
+    sendMsg: async () => ({ ok: true, receipt: { id: 'app-msg-1', at: clock.now() } }),
+    startBind: async () => ({ ok: true, site: 'biliapp', state: 'pending', ticket: 'app-1' }),
+    checkBind: async () => ({ ok: true, site: 'biliapp', state: 'pending', ticket: 'app-1' }),
+    cancelBind: () => true,
+  }
 }
 
 export function defsFor(host, where) {

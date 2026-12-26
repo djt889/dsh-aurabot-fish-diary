@@ -1,6 +1,6 @@
 # 隐私边界（fish-diary-v1）
 
-本文说明本项目「出口脱敏」能保证什么、明确不保证什么，以及防线放在哪里。脱敏唯一实现是 `lib/notify/redact.mjs`；所有对外/展示/落盘出口（notify、panel、audit、memory、jobs 公开视图、store 写盘、总线事件、工具输出兜底）都复用它，`lib/jobs/index.mjs` 的 `exec` 白名单是唯一的原文豁免。fix11 起另有一层**已知凭据精确值兜底**（A 层：`registerSecretValue` / `clearSecretValues`，B 站凭据在 `lib/accounts/bili-web.mjs` 登记，B 站 App 的 access_key / refresh_token 在 `lib/accounts/bili-app.mjs` 读写 bili-app.json 时登记）。
+本文说明本项目「出口脱敏」能保证什么、明确不保证什么，以及防线放在哪里。脱敏唯一实现是 `lib/notify/redact.mjs`；所有对外/展示/落盘出口（notify、panel、audit、memory、jobs 公开视图、store 写盘、总线事件、工具输出兜底）都复用它，`lib/jobs/index.mjs` 的 `exec` 白名单是唯一的原文豁免。fix11 起另有一层**已知凭据精确值兜底**（A 层：`registerSecretValue` / `clearSecretValues`，B 站只用手机 App 凭据（0.6.0 起不再用网页 cookie），access_key / refresh_token 在 `lib/accounts/bili-app.mjs` 读写 bili-app.json 时登记）。
 
 ## 一、威胁模型
 
@@ -44,7 +44,7 @@
    - N14：`U+200E/U+200F` 零宽未去（`密码：\u200EAA1` 漏）；不含全角字母数字时 `U+3000` 不折叠（`token\u3000=AA1`、`密码：\u3000AA1` 漏）。
    - N11：未列入 ID 字段的键 `rpid/aid/sec_uid/openid/createdBy/decidedBy/ownerQQ/qqGroup` 等，手机形态值仍会被当 PII 掩掉（`{"aid":"13812345678"}` → `***`）。
    - N16 及其他：裸 `Basic AA1` 不掩；裸高熵随机串多数不掩（仅键名上下文或特定形态）；裸 QQ 号不掩；敏感路径段会被整段掩（`/home/user/sign/file` 能掩但可能误伤文件名，C51 类）。
-   - A 层边界：只收长度 ≥ 8 的登记字符串；未流经 `bili-web.mjs` 登记点的平台凭据不在 A 层范围；登记表在进程内存中，重启后需由读取点重新登记（测试用 `clearSecretValues` 清空）。
+   - A 层边界：只收长度 ≥ 8 的登记字符串；未流经 `bili-app.mjs` 登记点的平台凭据不在 A 层范围；登记表在进程内存中，重启后需由读取点重新登记（测试用 `clearSecretValues` 清空）。
 9. **误伤取舍**：`Cookie`/`Authorization` 头到行尾整段掩、`id` 字段卡形收紧、Markdown 强调包裹的键值都可能多掩一些本来不是秘密的字（宁可多掩不放过）；量词说明句已收窄为「纯数字 + 位/个字符」才不掩，其余 `密码：…` 说明句仍可能被掩。
 
 ## 四、为什么这样定线
@@ -58,7 +58,7 @@
 
 ## 五、防线与落点（三层）
 
-- **第一防线（存储边界）：平台凭据只存在账号存储，不进聊天/日志**。B 站 cookie 由 `lib/accounts/bili-web.mjs` 的 `readCookie(uid)` 从账号存储（或 `options.readCookie` 注入）只读进内存，直接放进请求 `Cookie` 头，不写回任何日志/审计/事件/面板；抖音走受管浏览器 `platformAccounts.withPage`，cookie 不在本插件内存出现。执行器只通过 `exec` 白名单拿原文，公开视图/事件/审计/面板只拿脱敏结果。
-- **第二防线（已知凭据精确值兜底，A 层）**：`bili-web.mjs` 在 `readCookie`（文件与注入两条路径）与 `biliRequest` 写 `Cookie` 头前调用 `registerCookieSecrets(cookie)`，把整串 cookie 与按 `;` 分段后 `=` 后的值交给 `redact.mjs` 的 `registerSecretValue`（自动只收 ≥ 8 字）。`redactCore` 在归一化后、所有规则前先做一次 `maskKnownSecrets`，返回前再兜一次；登记值在任意格式文本（Markdown 星号包裹、URL 编码、JSON 转义、`key=value` 片段、无键名嵌入）里都替换成 `***`。测试可用 `clearSecretValues()` 清空。
+- **第一防线（存储边界）：平台凭据只存在账号存储，不进聊天/日志**。B 站 App 凭据（access_key / refresh_token）只存在插件数据目录的 `bili-app.json`，由 `lib/accounts/bili-app.mjs` 读进内存做 App 签名，不写回任何日志/审计/事件/面板；抖音走受管浏览器 `platformAccounts.withPage`，cookie 不在本插件内存出现。执行器只通过 `exec` 白名单拿原文，公开视图/事件/审计/面板只拿脱敏结果。
+- **第二防线（已知凭据精确值兜底，A 层）**：`bili-app.mjs` 读写 `bili-app.json` 时调用 `registerSecretValue` 登记 access_key 与 refresh_token（自动只收 ≥ 8 字）。`redactCore` 在归一化后、所有规则前先做一次 `maskKnownSecrets`，返回前再兜一次；登记值在任意格式文本（Markdown 星号包裹、URL 编码、JSON 转义、`key=value` 片段、无键名嵌入）里都替换成 `***`。测试可用 `clearSecretValues()` 清空。
 - **第三防线（正则规则 + 出口最小化 + 测试守卫）**：notify/panel/audit/memory/jobs 公开视图/store 落盘/总线事件/工具输出全部走唯一 `redactText`/`redactIdText`/`deepRedact`，不在别处复制脱敏逻辑；`tests/redact.test.mjs` 覆盖应掩/不应掩表、误伤样本、幂等、性能与 fix11 N1–N5/N12/N13/A 层回归；`tests/accounts.test.mjs` 覆盖 readCookie 两条路径的 A 层登记；`tests/privacy-e2e.test.mjs` 覆盖端到端出口；`tests/exec-fields.test.mjs` 静态扫描执行器读取点（含 F10 漏报的 11 种写法：嵌套解构、整对象展开、`Object.entries/values/assign`、参数解构、`Reflect.get`、`isPlainObject(intent.payload)` 根、单行解构、默认值等）。
 - 已知残余：静态词法扫描不做完整 AST/跨文件数据流；类方法/对象方法形参解构直接以别名调用、跨模块导出的解构参数函数、先声明后赋值别名、少见反射 API 仍可能漏报，需要人工 review 或升级到解析器。脱敏规则残余见第三节第 8 条（N6–N16 未修项）。

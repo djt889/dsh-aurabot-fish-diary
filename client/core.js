@@ -337,24 +337,23 @@
     ]
   }
 
-  /** 账号卡片上的登录按钮：只有主人面板显示；B 站扫码，抖音在本机弹登录窗口。 */
+  /** 账号卡片上的登录按钮：只有主人面板显示；B 站只绑手机 App，抖音在本机弹登录窗口。 */
   function loginButton(x, state) {
     const site = compact(x.site)
     if (site !== 'bili' && site !== 'douyin') return null
     if (!canApprove(state)) return null
     const signedIn = x.tone === 'ok'
-    const label = site === 'bili' ? (signedIn ? '重新扫码 / 换号' : '扫码登录 B 站') : (signedIn ? '重新扫码登录' : '扫码登录抖音')
     const app = site === 'bili' ? one(x.app) : null
+    const label = site === 'bili' ? (app?.usable === true ? '重新绑定 B 站 App' : '绑定 B 站 App') : (signedIn ? '重新扫码登录' : '扫码登录抖音')
     const appLine = !app ? null
-      : app.usable === true ? `B 站 App：已绑定（发真视频卡片）${app.expiresAt ? '，' + fmtDayTime(app.expiresAt) + ' 到期' : ''}`
-        : app.bound === true ? `B 站 App：${compact(app.broken) || '已到期'}，分享视频暂时只发链接`
-          : 'B 站 App：没绑定，分享视频只能发链接'
+      : app.usable === true ? `B 站 App：已绑定${app.expiresAt ? '，' + fmtDayTime(app.expiresAt) + ' 到期' : ''}`
+        : app.bound === true ? `B 站 App：${compact(app.broken) || '已到期'}，B 站读写先停了，重新绑定就好`
+          : 'B 站 App：没绑定，B 站读写都用不了'
     return h('div', {},
       appLine ? h('p', { class: 'muted small' }, appLine) : null,
       h('div', { class: 'actions' },
-      h('button', { type: 'button', class: 'btn', 'data-login-site': site }, label),
+      h('button', { type: 'button', class: 'btn', 'data-login-site': site === 'bili' ? 'biliapp' : site }, label),
       h('button', { type: 'button', class: 'btn btn-ghost', 'data-login-verify': site }, '检查登录状态'),
-      app ? h('button', { type: 'button', class: 'btn btn-ghost', 'data-login-site': 'biliapp' }, app.usable === true ? '重新绑定 B 站 App' : '绑定 B 站 App') : null,
     ))
   }
 

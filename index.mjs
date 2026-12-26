@@ -3,7 +3,7 @@ import { toolNames } from './lib/entry.mjs'
 import { buildConfig, CONFIG_SECTIONS } from './lib/config/index.mjs'
 import { createApp } from './lib/app.mjs'
 export const name='鱼游记'
-export const version='0.5.0'
+export const version='0.6.0'
 // v1 自己 provide bilibili / platform-accounts / fish（见 lib/accounts 与 lib/service.mjs），
 // 不再 inject 网上冲浪提供的服务；宿主或其它插件已提供时 lib/accounts 会让位。
 export const inject=[]
