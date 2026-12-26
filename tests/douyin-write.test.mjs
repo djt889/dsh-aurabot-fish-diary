@@ -1985,7 +1985,7 @@ test('shareVideo：点之前失败（没分享按钮/面板里没有主人/不�
 test('readOwnerDm：只打开设置里主人的会话读文字消息，标出自己发的；没开私信回复或没填 secUid 就不读', async () => {
   const fake = fakeDmPage()
   fake.st.sent.push({ id: 'm1', mine: false, text: '主人说的话', at: 5000 }, { id: 'm2', mine: true, text: '鱼回的话', at: 6000 }, { id: 'm3', mine: false, text: '', at: 7000 })
-  const config = { douyin: true, dmAutoReply: true, douyinOwner: `880001 ${SEC_UID}` }
+  const config = { douyin: true, douyinGroupChat: false, dmAutoReply: true, douyinOwner: `880001 ${SEC_UID}` }
   const writer = createDouyinWrite({ platformAccounts: fakePlatformAccounts({ page: fake.page }), clock: fakeClock(), config, sleep: async () => {}, pollMs: 10, openWaitMs: 30, editorWaitMs: 30 })
   assert.equal(writer.readOwnerDm.ready(), true)
   const out = await writer.readOwnerDm(fake.page)
@@ -2032,7 +2032,7 @@ function fakeParkedPage(opt = {}) {
 }
 
 test('readOwnerDm 页内弹层：停在停靠页时点顶栏私信入口、按 sec_uid 认出主人那一行，读完关弹层，一次都不跳页', async () => {
-  const config = { douyin: true, dmAutoReply: true, douyinOwner: SEC_UID }
+  const config = { douyin: true, douyinGroupChat: false, dmAutoReply: true, douyinOwner: SEC_UID }
   const fake = fakeParkedPage({ sent: [{ id: 'm1', mine: false, text: '在吗', at: 1 }] })
   const writer = createDouyinWrite({ config, clock: fakeClock(), sleep: async () => {}, pollMs: 10, openWaitMs: 30, editorWaitMs: 30 })
   const out = await writer.readOwnerDm(fake.page)
@@ -2046,7 +2046,7 @@ test('readOwnerDm 页内弹层：停在停靠页时点顶栏私信入口、按 s
 })
 
 test('readOwnerDm 页内弹层失败就退回跳页：弹层里找不到主人 / 聊天头对不上，都改走主页 → 私信，读完回停靠页', async () => {
-  const config = { douyin: true, dmAutoReply: true, douyinOwner: SEC_UID }
+  const config = { douyin: true, douyinGroupChat: false, dmAutoReply: true, douyinOwner: SEC_UID }
   const writer = createDouyinWrite({ config, clock: fakeClock(), sleep: async () => {}, pollMs: 10, openWaitMs: 30, editorWaitMs: 30 })
   for (const opt of [{ row: false }, { head: '别人' }]) {
     const fake = fakeParkedPage({ ...opt, sent: [{ id: 'm1', mine: false, text: '在吗', at: 1 }] })
@@ -2123,7 +2123,8 @@ test('peekUnread：不在停靠页（多半在刷视频）同一页停够 30 秒
   c.st.url = PARK
   assert.equal(await writer.peekUnread(c.page), -1)
   assert.equal(writer.peekUnread.ready(), true)
-  assert.equal(createDouyinWrite({ config: { ...config, dmAutoReply: false } }).peekUnread.ready(), false)
+  assert.equal(createDouyinWrite({ config: { ...config, dmAutoReply: false } }).peekUnread.ready(), true, '只开群聊也盯未读')
+  assert.equal(createDouyinWrite({ config: { ...config, dmAutoReply: false, douyinGroupChat: false } }).peekUnread.ready(), false)
 })
 
 /* ───────────── 私信非文字消息与收藏表情（2026-12-23） ───────────── */
