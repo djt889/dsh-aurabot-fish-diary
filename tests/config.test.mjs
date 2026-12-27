@@ -57,7 +57,7 @@ test('配置 schema：键唯一、默认值安全', () => {
     assert.ok(config.defaults.fallbackTemplates.every((tpl) => tpl.includes(holder)), `每条默认模板都应含 ${holder}`)
   }
   assert.ok(config.defaults.fallbackTemplates.some((tpl) => tpl.includes('{reason}')), '至少部分默认模板带 {reason}')
-  assert.equal(Object.keys(owners).length, 101, '配置键总数 101（抖音群聊与插话概率 2 项 + 80 + 每轮按条数/按时间 2 项 + 活跃度/群友档位 2 项 + 分平台转发 QQ 2 项 + 私信表情自动收藏 1 项 + 评论区表情包开关/每日上限 2 项 + 私信连发合并等待 1 项 + 挂着听私信 1 项 + B 站 / 抖音分开的点赞收藏评论关注 8 项）')
+  assert.equal(Object.keys(owners).length, 102, '配置键总数 102（抖音群聊、插话概率与每日上限 3 项 + 80 + 每轮按条数/按时间 2 项 + 活跃度/群友档位 2 项 + 分平台转发 QQ 2 项 + 私信表情自动收藏 1 项 + 评论区表情包开关/每日上限 2 项 + 私信连发合并等待 1 项 + 挂着听私信 1 项 + B 站 / 抖音分开的点赞收藏评论关注 8 项）')
   assert.deepEqual(config.defaults.shareChannels, ['QQ', 'B站私信', '抖音私信'], '旧键保留默认值，已不起作用')
   assert.equal(config.defaults.douyinOwner, '')
 })

@@ -48,6 +48,19 @@ test('抖音群聊：每日 30 次分群计，重启也有效，不确定占名�
   assert.ok(!JSON.stringify(db).includes('小蓝'))
 })
 
+test('抖音群聊：每日上限可调，填 0 不限次数但照样记数', async () => {
+  const db = {}
+  const config = { douyin: true, douyinGroupDailyMax: 2 }
+  const make = () => createInbound({ config, store: { transact: fn => fn(db) }, clock: { now: () => at },
+    responder: { handle: () => ({ replied: true }) },
+  })
+  for (let i = 1; i <= 2; i++) assert.equal((await make().ingest(event(i))).replied, true)
+  assert.equal((await make().ingest(event(3))).reason, 'group_daily_limit')
+  config.douyinGroupDailyMax = 0
+  for (let i = 4; i <= 40; i++) assert.equal((await make().ingest(event(i))).replied, true)
+  assert.deepEqual(Object.values(db.inbox.groupReplies).map(r => r.count), [39])
+})
+
 test('抖音群聊：概率最高三成，开关关掉连已排队的消息也不回', async () => {
   let roll = 0.3, calls = 0
   const config = { douyin: true, douyinGroupChimeIn: 1 }
