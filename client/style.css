@@ -124,6 +124,8 @@ button.stat-card:hover { border-color: var(--brand); }
 
 .chips { display: flex; flex-wrap: wrap; gap: 0.35rem; }
 .chip { display: inline-block; background: var(--brand-soft); color: var(--brand); border-radius: 999px; padding: 0.08rem 0.55rem; font-size: 0.8rem; }
+.chip.fail { background: var(--bad-soft); color: var(--bad); }
+.act-item .chip { margin: 0.2rem 0.3rem 0 0; }
 .cap-gride { display: flex; flex-wrap: wrap; gap: 0.35rem; }
 .cap-chip { font-size: 0.78rem; padding: 0.12rem 0.5rem; border-radius: 6px; border: 1px solid var(--line); }
 .cap-chip.cap-on { background: var(--ok-soft); color: var(--ok); border-color: transparent; }

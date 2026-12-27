@@ -346,3 +346,34 @@ test('抖音评论区有人回她：10 分钟一轮、每条通知只看一次�
   assert.equal((await quiet.autoact.checkReplies()).done[0].ok, true)
   assert.equal(quiet.owner.length, 0)
 })
+
+test('动手记录：成功失败都记（失败带原因码），带标题、链接、评论原文、理由；回评论记原文和回复；最多留 14 天', async () => {
+  let fail = false
+  const t = makeAutoAct({
+    decision: () => ({ like: true, favorite: true, comment: '最后那一下翻锅太帅了，学到了', why: '手法利落' }),
+    execute: (intent) => (fail && intent.action === 'favorite' ? { status: 'failed', reason: { code: 'RATE_LIMITED' } } : { status: 'done' }),
+  })
+  await t.autoact.afterView(VIDEO, { summary: '一道家常菜' })
+  let log = t.store.snapshot().autoact.log
+  assert.equal(log.length, 1)
+  assert.equal(log[0].title, '做饭视频')
+  assert.equal(log[0].url, VIDEO.url)
+  assert.equal(log[0].comment, '最后那一下翻锅太帅了，学到了')
+  assert.equal(log[0].why, '手法利落')
+  assert.deepEqual(log[0].actions.map((a) => [a.action, a.ok]), [['like', true], ['favorite', true], ['comment', true]])
+  assert.equal(t.owner.length, 0, '默认评论也不私聊')
+  // 失败也记
+  fail = true
+  t.clock.advance(10 * MIN)
+  await t.autoact.afterView({ ...VIDEO, videoId: 'BV1zz411c7zz', url: 'https://www.bilibili.com/video/BV1zz411c7zz' })
+  log = t.store.snapshot().autoact.log
+  assert.equal(log.length, 2)
+  const fav = log[1].actions.find((a) => a.action === 'favorite')
+  assert.equal(fav.ok, false)
+  assert.equal(fav.code, 'RATE_LIMITED')
+  // 15 天后再动手：旧的被清掉
+  fail = false
+  t.clock.advance(15 * 86400 * 1000)
+  await t.autoact.afterView({ ...VIDEO, videoId: 'BV1yy411c7yy', url: 'https://www.bilibili.com/video/BV1yy411c7yy' })
+  assert.equal(t.store.snapshot().autoact.log.length, 1)
+})

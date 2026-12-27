@@ -1611,3 +1611,28 @@ test('v13 面板文案：老设置折叠、键名不露、能力按平台分组�
   const ov = core.collectText(core.renderPage('overview', st, {}))
   assert.ok(ov.includes('能做 1 件 · 做不了 1 件'))
 })
+
+test('关注收藏页最上面是「动手记录」：新的在前、脱敏、失败标出来、链接可点', async () => {
+  const f = makeFakes()
+  f.state.db.autoact = { log: [
+    { at: NOW - 60000, site: 'bili', title: '做饭视频', author: '阿鱼', url: 'https://www.bilibili.com/video/BV1ab411c7de', actions: [{ action: 'like', ok: true }, { action: 'comment', ok: true }], comment: '翻锅太帅了 SESSDATA=abc123', why: '手法利落' },
+    { at: NOW - 1000, site: 'douyin', title: '跳舞视频', url: 'https://www.douyin.com/video/7300000000000000001', actions: [{ action: 'replyComment', ok: false, code: 'RATE_LIMITED' }], replyTo: { from: '小鱼崽', text: '你酸了就直说' }, comment: '哈哈被你发现了', why: '接得住' },
+  ] }
+  const panel = createPanel({ runtime: f.runtime })
+  const st = await panel.state()
+  const log = st.social.actLog
+  assert.equal(log.length, 2)
+  assert.equal(log[0].title, '跳舞视频', '新的在前')
+  assert.equal(log[0].actions[0].ok, false)
+  assert.equal(log[0].replyTo.from, '小鱼崽')
+  assert.ok(!log[1].comment.includes('abc123'), '评论文本要脱敏')
+  const core = loadCore()
+  const tree = core.renderPage('social', st, {})
+  const text = core.collectText(tree)
+  assert.ok(text.indexOf('动手记录') < text.indexOf('我关注的人'), '动手记录在最上面')
+  assert.ok(text.includes('回复评论「哈哈被你发现了」 没成（RATE_LIMITED）'))
+  assert.ok(text.includes('小鱼崽回我：「你酸了就直说」'))
+  assert.ok(text.includes('为什么：手法利落'))
+  assert.ok(core.collectAttrs(tree).some((a) => a.href === 'https://www.bilibili.com/video/BV1ab411c7de'))
+  assert.equal(core.hasUnsafeHtmlField(tree), false)
+})

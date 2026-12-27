@@ -20,7 +20,7 @@
     { id: 'dm', title: '私信与跨平台聊天', subtitle: '私信开关、降级话术与最近入站（不含原文）' },
     { id: 'understand', title: '视频理解与模型设置', subtitle: '理解档位、抽帧能力与帧库' },
     { id: 'shares', title: '分享与推送', subtitle: '主人确认后才投递，结果以平台回执为准' },
-    { id: 'social', title: '关注收藏', subtitle: '我关注的人、点赞与互动账本' },
+    { id: 'social', title: '关注收藏', subtitle: '动手记录、我关注的人、点赞与互动账本' },
     { id: 'journal', title: '冲浪日记与记忆', subtitle: '公开见闻与主人共享摘要' },
     { id: 'permissions', title: '权限管理', subtitle: '群友能做什么、每日限额与绑定关系' },
     { id: 'diagnostics', title: '操作记录与故障诊断', subtitle: '脱敏操作记录、提醒队列与能力矩阵' },
@@ -552,8 +552,30 @@
       h('span', { class: 'muted small' }, ` · ${fmtTime(x.at)}`),
       x.receiptId ? h('span', { class: 'muted small' }, ` · 回执 ${compact(x.receiptId)}`) : null,
     )
+    // 动手记录：几点 · 哪个站 · 视频（可点）· 做了什么 · 为什么；失败的标出来
+    const acts = list(d.actLog)
+    const actRow = (item) => {
+      const x = one(item)
+      const did = list(x.actions).map((a0) => {
+        const a = one(a0)
+        let label = ACTION_LABELS[compact(a.action)] || compact(a.action)
+        if ((a.action === 'comment' || a.action === 'replyComment') && x.comment) label += `「${compact(x.comment)}」`
+        if (a.action === 'collectSticker' && x.sticker) label += `（${compact(x.sticker)}）`
+        return a.ok === true ? h('span', { class: 'chip' }, label) : h('span', { class: 'chip fail' }, `${label} 没成（${compact(a.code) || '原因不明'}）`)
+      })
+      return h('li', { class: 'social-item act-item' },
+        h('span', { class: 'muted small' }, fmtTime(x.at) + ' · '),
+        badge(compact(x.siteLabel) || SITE_LABELS[compact(x.site)] || '未知站点', 'muted'),
+        ' ', extLink(x.url, compact(x.title) || x.url),
+        x.author ? h('span', { class: 'muted small' }, ` · ${compact(x.author)}`) : null,
+        h('div', {}, did),
+        x.replyTo ? h('p', { class: 'muted small' }, `${compact(one(x.replyTo).from) || '有人'}回我：「${compact(one(x.replyTo).text)}」`) : null,
+        x.why ? h('p', { class: 'muted small' }, '为什么：' + compact(x.why)) : null,
+      )
+    }
     return [
       h('p', { class: 'note' }, compact(d.note) || '账本只记录拿到平台回执的互动。'),
+      section('动手记录（自己点赞 / 评论 / 回评论，失败的也记）', acts.length ? h('ul', { class: 'social-list' }, acts.map(actRow)) : emptyLine('还没有动手记录。大肥鱼自己刷视频时点了赞、发了评论，都会按时间记在这里。')),
       stat,
       d.available === false
         ? emptyLine('关注账本服务尚未就绪，暂无记录。')
