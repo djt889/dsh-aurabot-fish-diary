@@ -306,7 +306,7 @@ test('2026-12-24 B 站 / 抖音开关分开：网关和 autoact 按平台读，�
   assert.doesNotMatch(asked[0], /"点赞"/)
   assert.match(asked[1], /"点赞"/)
 })
-test('抖音评论区有人回她：10 分钟一轮、每条通知只看一次；模型说回才回，走自主通道带 nid；回完告诉主人', async () => {
+test('抖音评论区有人回她：10 分钟一轮、每条通知只看一次；模型说回才回，走自主通道带 nid；打开开关才告诉主人', async () => {
   let reads = 0
   const item = (id, text, at) => ({ id, awemeId: '7712642678416018698', commentId: 'c' + id, from: { nickname: '小鱼崽' }, text, videoTitle: '跳舞', at, link: 'https://www.douyin.com/video/7712642678416018698' })
   let replies = ['{"reply":"哈哈被你发现了，下次带你一起跳","why":"接得住"}', '{"reply":"","why":"客套"}']
@@ -317,7 +317,7 @@ test('抖音评论区有人回她：10 分钟一轮、每条通知只看一次�
       return { ok: true, items: [item('1', '你酸了就直说～', now - 60 * MIN), item('2', '路过', now - 30 * MIN), item('9', '老通知', now - 3 * 24 * 60 * MIN)] }
     },
   }
-  const t = makeAutoAct({ config: { douyinComment: true, autoActReport: true }, douyinWrite, decision: () => JSON.parse(replies.shift() || '{}') })
+  const t = makeAutoAct({ config: { douyinComment: true, autoActReportQQ: true }, douyinWrite, decision: () => JSON.parse(replies.shift() || '{}') })
   const r1 = await t.autoact.checkReplies()
   assert.equal(reads, 1)
   assert.deepEqual(r1.done.map((x) => [x.id, x.ok]), [['1', true], ['2', false]], '老通知不回、模型不想回就不回')
@@ -340,4 +340,9 @@ test('抖音评论区有人回她：10 分钟一轮、每条通知只看一次�
   // 开关关：不拉
   const off = makeAutoAct({ config: { douyinComment: false }, douyinWrite })
   assert.equal((await off.autoact.checkReplies()).skipped, 'off-or-busy')
+  // 默认（含旧键 autoActReport=true 的老存档）：回了也不私聊
+  replies = ['{"reply":"哈哈被你发现了，下次带你一起跳","why":"接得住"}']
+  const quiet = makeAutoAct({ config: { douyinComment: true, autoActReport: true }, douyinWrite, decision: () => JSON.parse(replies.shift() || '{}') })
+  assert.equal((await quiet.autoact.checkReplies()).done[0].ok, true)
+  assert.equal(quiet.owner.length, 0)
 })

@@ -29,7 +29,10 @@ test('配置 schema：键唯一、默认值安全', () => {
   // 兜底：任何默认开启的布尔键都必须在显式白名单里（只允许安全提醒/降级说明/主人确认，不是业务写开关）
   // biliShareQQ / douyinShareQQ 只决定分享要不要同时发到主人自己的 QQ
   // dmListen 已不是开关（一直挂着听），旧存档值不生效
-  const SAFE_DEFAULT_ON = ['requireOwnerConfirm', 'notifyOwnerOnBlock', 'fallbackEnabled', 'autoActReport', 'biliShareQQ', 'douyinShareQQ', 'dmListen', 'douyinGroupChat', ...OWNER_ON]
+  const SAFE_DEFAULT_ON = ['requireOwnerConfirm', 'notifyOwnerOnBlock', 'fallbackEnabled', 'biliShareQQ', 'douyinShareQQ', 'dmListen', 'douyinGroupChat', ...OWNER_ON]
+  // 2026-12-28 主人：点赞评论不要 QQ 发；旧键线上存成 true，换新键默认关
+  assert.equal(config.defaults.autoActReportQQ, false)
+  assert.equal(config.defaults.autoActReport, false)
   assert.equal(config.defaults.douyinGroupChat, true)
   assert.equal(config.defaults.douyinGroupChimeIn, 0)
   for (const [key, value] of Object.entries(config.defaults)) {
@@ -57,7 +60,7 @@ test('配置 schema：键唯一、默认值安全', () => {
     assert.ok(config.defaults.fallbackTemplates.every((tpl) => tpl.includes(holder)), `每条默认模板都应含 ${holder}`)
   }
   assert.ok(config.defaults.fallbackTemplates.some((tpl) => tpl.includes('{reason}')), '至少部分默认模板带 {reason}')
-  assert.equal(Object.keys(owners).length, 102, '配置键总数 102（抖音群聊、插话概率与每日上限 3 项 + 80 + 每轮按条数/按时间 2 项 + 活跃度/群友档位 2 项 + 分平台转发 QQ 2 项 + 私信表情自动收藏 1 项 + 评论区表情包开关/每日上限 2 项 + 私信连发合并等待 1 项 + 挂着听私信 1 项 + B 站 / 抖音分开的点赞收藏评论关注 8 项）')
+  assert.equal(Object.keys(owners).length, 103, '配置键总数 103（自主评论私聊开关新键 1 项 + 抖音群聊、插话概率与每日上限 3 项 + 80 + 每轮按条数/按时间 2 项 + 活跃度/群友档位 2 项 + 分平台转发 QQ 2 项 + 私信表情自动收藏 1 项 + 评论区表情包开关/每日上限 2 项 + 私信连发合并等待 1 项 + 挂着听私信 1 项 + B 站 / 抖音分开的点赞收藏评论关注 8 项）')
   assert.deepEqual(config.defaults.shareChannels, ['QQ', 'B站私信', '抖音私信'], '旧键保留默认值，已不起作用')
   assert.equal(config.defaults.douyinOwner, '')
 })
@@ -142,7 +145,8 @@ test('设置分组：按页签分（常用/自己刷视频/B 站/抖音/群友/�
   for (const k of ['coin', 'danmaku', 'biliOwner', 'biliLike', 'biliFavorite', 'biliComment', 'biliFollow']) assert.equal(where(k), 'B 站')
   for (const k of ['autoAct', 'autoShare', 'dmAutoReply']) assert.equal(where(k), '常用')
   // 2026-12-24 主人：不要额外开关，平台的事放平台页
-  for (const k of ['like', 'favorite', 'comment', 'replyComment', 'follow', 'unfollow', 'dmAutoSendVideo', 'dmListen']) assert.equal(hiddenKey(k), true, k)
+  for (const k of ['like', 'favorite', 'comment', 'replyComment', 'follow', 'unfollow', 'dmAutoSendVideo', 'dmListen', 'autoActReport']) assert.equal(hiddenKey(k), true, k)
+  assert.equal(where('autoActReportQQ'), '高级')
   assert.equal(where('browseEveryHours'), '自己刷视频')
 })
 test('QQ 绑定留空时自动取宿主唯一机器人与 5 级主人；填了的不覆盖；多机器人不猜', async () => {
