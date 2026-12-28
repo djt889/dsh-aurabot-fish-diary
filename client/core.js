@@ -14,16 +14,26 @@
  */
 (function (root) {
   const PAGES = [
-    { id: 'overview', title: '总览', subtitle: '一眼看清待办、健康与开关' },
-    { id: 'accounts', title: '账号管理', subtitle: '各平台账号状态与当前选用（只读）' },
-    { id: 'interests', title: '兴趣作息', subtitle: '当前话题、探索比例与刷视频时间' },
-    { id: 'dm', title: '私信与跨平台聊天', subtitle: '私信开关、降级话术与最近入站（不含原文）' },
-    { id: 'understand', title: '视频理解与模型设置', subtitle: '理解档位、抽帧能力与帧库' },
-    { id: 'shares', title: '分享与推送', subtitle: '主人确认后才投递，结果以平台回执为准' },
-    { id: 'social', title: '关注收藏', subtitle: '动手记录、我关注的人、点赞与互动账本' },
-    { id: 'journal', title: '冲浪日记与记忆', subtitle: '公开见闻与主人共享摘要' },
-    { id: 'permissions', title: '权限管理', subtitle: '群友能做什么、每日限额与绑定关系' },
-    { id: 'diagnostics', title: '操作记录与故障诊断', subtitle: '脱敏操作记录、提醒队列与能力矩阵' },
+    { id: 'overview', title: '总览', subtitle: '大肥鱼现在好不好、有没有事等你处理。',
+      tip: '先看「需要注意」；数字卡片可以点，点了直接跳到对应页。' },
+    { id: 'accounts', title: '账号管理', subtitle: 'B 站、抖音登没登上，现在用的是哪个号。',
+      tip: '没登录就点卡片上的绑定或扫码按钮；不确定时点「检查登录状态」问一下平台。' },
+    { id: 'interests', title: '兴趣作息', subtitle: '大肥鱼喜欢看什么、几点去刷视频。',
+      tip: '想换话题或时间，点左下「设置」→「自己刷视频」。' },
+    { id: 'dm', title: '私信与跨平台聊天', subtitle: '私信开没开，做不到的事会怎么回人家。',
+      tip: '这页只看不改，也不显示私信原文；要开关私信去「设置」→「常用」。' },
+    { id: 'understand', title: '视频理解与模型设置', subtitle: '大肥鱼看视频看多仔细，截了哪些画面。',
+      tip: '嫌它看得太粗或太慢，去「设置」→「自己刷视频」改「看多仔细」。' },
+    { id: 'shares', title: '分享与推送', subtitle: '大肥鱼想往群里发的视频，都先在这等你点头。',
+      tip: '看一眼标题和理由，点「同意分享」或「跳过」；同意后再点「确认投递」才会真的发出去。' },
+    { id: 'social', title: '关注收藏', subtitle: '大肥鱼自己点过的赞、发过的评论、关注过的人。',
+      tip: '只用来翻记录；没成功的动作会标红，写着原因。' },
+    { id: 'journal', title: '冲浪日记与记忆', subtitle: '大肥鱼刷完视频写的日记，和它记住的东西。',
+      tip: '用上面的按钮切换「当前账号」和「旧网上冲浪记录」。' },
+    { id: 'permissions', title: '权限管理', subtitle: '群友能让大肥鱼做什么，每天能用几次。',
+      tip: '想放开或收紧，去「设置」→「群友」。' },
+    { id: 'diagnostics', title: '操作记录与故障诊断', subtitle: '最近做过什么、哪里出过错。',
+      tip: '出问题先看「诊断汇总」里的失败原因；平台老出错可以先点「先停一停」。' },
   ]
 
   const SITE_LABELS = { bili: 'B 站', douyin: '抖音', qq: 'QQ 机器人' }
@@ -280,7 +290,7 @@
             g.on.length ? h('div', { class: 'cap-gride' }, g.on.map(capChip)) : h('p', { class: 'muted small' }, '这个平台暂时一件都做不了。'),
             g.off.length ? fold(`做不了的 ${g.off.length} 件（鼠标停上去看原因）`, h('div', { class: 'cap-gride' }, g.off.map(capChip))) : null,
           ))
-        : emptyLine('暂无能力状态数据。'),
+        : emptyLine('还没读到能力清单。等大肥鱼启动好，点右上角「刷新」再看。'),
       h('p', { class: 'muted small' }, capList.length
         ? `一共 ${capList.length} 件，能做 ${Number(cap.available) || capList.filter((x) => x.supported === true).length} 件，做不了 ${Number(cap.unavailable) || capList.filter((x) => x.supported !== true).length} 件。`
         : '还没读到能力清单，等服务启动好再看。'),
@@ -290,7 +300,7 @@
     const alerts = section('需要注意',
       alerst.length
         ? h('ul', { class: 'alert-list' }, alerst.map((a) => h('li', {}, compact(a.text))))
-        : emptyLine('没有需要注意的提醒。'),
+        : emptyLine('一切正常，没有要你处理的事。'),
     )
     return [
       h('p', { class: 'app-line' },
@@ -367,7 +377,7 @@
     const sourceCard = section('当前话题与来源',
       topicList.length
         ? h('div', { class: 'chips' }, topicList.map((t) => h('span', { class: 'chip' }, compact(t))))
-        : emptyLine('暂无当前话题。'),
+        : emptyLine('还没有话题。去左下「设置」→「自己刷视频」填几个，比如「猫」「做饭」。'),
       h('p', { class: 'muted small' }, `每 10 条里大约有 ${Math.round((Number(d.explorePercent) || 0) / 10)} 条用来试新话题。`),
       h('ul', { class: 'plain-list' }, sourceNames.map(([k, label]) => {
         const xs = list(src[k]).map(compact).filter(Boolean)
@@ -397,7 +407,7 @@
               h('span', { class: 'chips' }, list(x.sites).map((s) => h('span', { class: 'chip' }, `${compact(one(s).label || one(s).site)}${one(s).claimed === true ? '（已跑）' : ''}`))),
             )
           })
-        : emptyLine('作息计划暂不可读（schedule 服务未就绪或未配置）。'),
+        : emptyLine('还没排出刷视频时间。先去「设置」→「常用」把「自己去刷视频」打开。'),
       h('p', { class: 'muted small' }, plan.nextAt ? `下一轮：${fmtDayTime(plan.nextAt)} 开始。` : '近期没有排上的时段。'),
       h('p', {}, '免打扰：', `${compact(quiet.start || '23:00')} 到次日 ${compact(quiet.end || '08:00')}`,
         h('span', { class: `tag ${quiet.active === true ? 'on' : 'off'}` }, quiet.active === true ? '免打扰中' : '不在免打扰时段')),
@@ -430,7 +440,7 @@
         h('p', {}, fb.enabled === false ? '降级话术：关（做不到时会如实告知，不重试）' : `降级话术：开 · 共 ${Number(fb.templateCount) || list(fb.templates).length} 条，随机挑一条用`),
         list(fb.templates).length
           ? fold(`看全部 ${list(fb.templates).length} 条话术`, h('ul', { class: 'plain-list template-list' }, list(fb.templates).map((t) => h('li', {}, compact(t)))))
-          : emptyLine('没有可展示的模板。'),
+          : emptyLine('还没有话术。想加几条去「设置」→「高级」。'),
         fb.note ? h('p', { class: 'muted small' }, compact(fb.note)) : null,
       ),
       section('入站通道（不展示原文）',
@@ -439,7 +449,7 @@
           return h('li', {}, h('strong', {}, compact(x.label)), '：', compact(x.stateText))
         })),
         d.recentUnavailable === true
-          ? emptyLine('审计服务尚未就绪，最近事件暂不可读。')
+          ? emptyLine('记录服务还没准备好，过一会儿点右上角「刷新」再看。')
           : recent.length
             ? h('ul', { class: 'event-list' }, recent.map((e) => {
                 const x = one(e)
@@ -450,7 +460,7 @@
                   h('span', {}, ' ', compact(x.summary)),
                 )
               }))
-            : emptyLine('暂无入站或降级事件。'),
+            : emptyLine('最近没人发私信，也没有做不到的事。'),
       ),
       section('相关配置（只读）', configTable(d.config)),
     ]
@@ -482,7 +492,7 @@
                 g.some((f) => one(f).invalid === true) ? badge('有失效', 'warn') : null,
               )
             }))
-          : emptyLine('帧库暂无可展示条目（或抽帧服务尚未就绪）。'),
+          : emptyLine('还没截过画面。大肥鱼刷视频时截了图，这里就会有。'),
         d.framesNote ? h('p', { class: 'muted small' }, compact(d.framesNote)) : null,
       ),
       section('理解相关设置（只读，去「设置」页改）', configTable(d.config)),
@@ -527,8 +537,8 @@
       h('p', { class: 'quota-line' },
         list(d.config).length ? `今日分享额度：已用 ${Number(quota.used) || 0} / ${Number(quota.limit) || 0}（剩余 ${Number(quota.remaining) || 0}）` : '今日分享额度：暂无数据'),
       confirmHint(state),
-      section('待主人确认 / 待投递', pending.length ? pending.map((x) => shareCard(x, true)) : emptyLine('没有等待确认的分享草稿。')),
-      section('最近分享记录', recent.length ? recent.map((x) => shareCard(x, true)) : emptyLine('暂无分享记录。')),
+      section('待主人确认 / 待投递', pending.length ? pending.map((x) => shareCard(x, true)) : emptyLine('现在没有要你点头的分享。大肥鱼刷到想发给群里的视频，会先放这儿等你。')),
+      section('最近分享记录', recent.length ? recent.map((x) => shareCard(x, true)) : emptyLine('还没往群里分享过视频。')),
       section('分享配置（只读）', configTable(d.config)),
     ]
   }
@@ -578,8 +588,8 @@
       section('动手记录（自己点赞 / 评论 / 回评论，失败的也记）', acts.length ? h('ul', { class: 'social-list' }, acts.map(actRow)) : emptyLine('还没有动手记录。大肥鱼自己刷视频时点了赞、发了评论，都会按时间记在这里。')),
       stat,
       d.available === false
-        ? emptyLine('关注账本服务尚未就绪，暂无记录。')
-        : section('我关注的人', follows.length ? h('ul', { class: 'social-list' }, follows.map(row)) : emptyLine('还没有关注记录。打开总览里的「刷视频时自己点赞、评论、关注」后，大肥鱼关注的人会记在这里。')),
+        ? emptyLine('关注记录还没准备好，过一会儿点右上角「刷新」再看。')
+        : section('我关注的人', follows.length ? h('ul', { class: 'social-list' }, follows.map(row)) : emptyLine('还没有关注记录。打开设置「常用」里的「刷到喜欢的自己互动」后，大肥鱼关注的人会记在这里。')),
       d.available === false
         ? null
         : section('互动记录（点赞 / 收藏 / 评论 / 投币 / 弹幕）', ints.length ? h('ul', { class: 'social-list' }, ints.map(row)) : emptyLine('还没有互动记录。只有平台确认成功的点赞、收藏、评论才会记进来。')),
@@ -627,7 +637,7 @@
         entriesView,
       ),
       section('共享给群友的摘要',
-        compact(mem.sharedSummary) ? h('p', { class: 'summary-block' }, compact(mem.sharedSummary)) : emptyLine('主人还没有设置共享摘要。'),
+        compact(mem.sharedSummary) ? h('p', { class: 'summary-block' }, compact(mem.sharedSummary)) : emptyLine('还没写给群友看的摘要。'),
       ),
       section('最近记忆摘要',
         exps.length
@@ -636,7 +646,7 @@
               return h('li', {}, h('strong', {}, compact(x.title) || '（无标题）'), h('span', { class: 'muted small' }, ` · ${fmtTime(x.at)}`),
                 x.summary ? h('div', { class: 'muted small' }, compact(x.summary)) : null)
             }))
-          : emptyLine('暂无记忆摘要。'),
+          : emptyLine('大肥鱼还没记住什么，多刷几轮就有了。'),
       ),
     ]
   }
@@ -655,7 +665,7 @@
               const x = one(b)
               return h('li', {}, `${compact(x.platform)} · ${compact(x.site)} · 账号 ${compact(x.userId) || '—'} · ${fmtDayTime(x.at)}${x.state ? ' · ' + compact(x.state) : ''}`)
             }))
-          : emptyLine('还没有绑定账号记录。'),
+          : emptyLine('还没有群友绑过自己的账号。'),
       ),
       section('群友能做什么',
         kvTable(['能力', '群友', '主人', '限额'], caps.map((c) => {
@@ -709,9 +719,9 @@
             : null,
           list(summary.failures).length
             ? kvTable(['失败原因', '次数', '说明'], list(summary.failures).map((f) => h('tr', {}, h('td', {}, compact(one(f).code)), h('td', {}, textOf(one(f).count)), h('td', {}, compact(one(f).reason) || '—'))))
-            : emptyLine('没有失败记录。'),
+            : emptyLine('没有失败，挺好。'),
         )
-      : section('诊断汇总', emptyLine('诊断导出暂不可读（审计服务尚未就绪）。'))
+      : section('诊断汇总', emptyLine('记录服务还没准备好，过一会儿点右上角「刷新」再看。'))
     const eventsTable = recent.length
       ? h('table', { class: 'tbl event-tbl' },
           h('thead', {}, h('tr', {}, ['时间', '事件', '结果码', '动作', '角色', '对象', '说明'].map((t) => h('th', {}, t)))),
@@ -728,7 +738,7 @@
             )
           })),
         )
-      : emptyLine('暂无操作记录。')
+      : emptyLine('还没有操作记录。大肥鱼做过事以后，这里会按时间排好。')
     const noticeLog = list(notices.log)
     const notifyCard = section('提醒与暂停',
       h('p', {}, `还没发给你的提醒：${Number(notices.pending) || 0} 条`),
@@ -776,7 +786,7 @@
     } else if (m.error) {
       status.push(h('p', { class: 'alert' }, `上次预演没有完成：${compact(one(m.error).message || one(m.error).code || '未知错误')}`))
     } else if (m.checked !== true) {
-      status.push(h('p', { class: 'muted small' }, '还没预演过旧版网上冲浪数据。预演只读，不会改动任何文件。'))
+      status.push(h('p', { class: 'muted small' }, '还没看过有没有旧版网上冲浪数据。点下面的按钮看一眼，不会改任何文件。'))
     } else if (m.found !== true) {
       status.push(h('p', {}, compact(m.hint) || '没找到旧版网上冲浪数据，暂时不需要迁移。'))
     } else {
@@ -792,10 +802,10 @@
     }
     const actions = owner
       ? h('div', { class: 'actions' },
-          instantBtn('预演（只读）', 'migrate.dryrun'),
+          instantBtn('先看看有什么（不改文件）', 'migrate.dryrun'),
           sureBtn('开始迁移', 'migrate.apply', {}, '迁移会先把旧数据完整备份，再把账号日记、帧图片和浏览器资料搬过来。确认开始？'),
-          sureBtn('回滚', 'migrate.rollback', {}, '回滚会删除这次迁移新建的目标，并把被覆盖的目录从备份还原。确认回滚？'),
-          h('p', { class: 'muted small' }, '迁移和回滚都会先要求确认；预演不会写任何文件。'))
+          sureBtn('撤销这次迁移', 'migrate.rollback', {}, '回滚会删除这次迁移新建的目标，并把被覆盖的目录从备份还原。确认回滚？'),
+          h('p', { class: 'muted small' }, '迁移和撤销都会先问你一次；只是看看的那个不动任何文件。'))
       : confirmHint(state)
     return section('旧数据迁移', ...status, actions)
   }
@@ -838,6 +848,7 @@
     return h('section', { class: 'page', 'data-page': pageId },
       h('h2', { class: 'page-title' }, def.title),
       h('p', { class: 'page-sub' }, def.subtitle),
+      def.tip ? h('p', { class: 'page-tip' }, h('strong', {}, '怎么用'), def.tip) : null,
       body,
     )
   }

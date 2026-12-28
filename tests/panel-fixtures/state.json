@@ -33,11 +33,11 @@
     ],
     "pausedSites": ["抖音"],
     "switches": [
-      { "key": "write", "label": "大肥鱼能不能动你的号", "on": false, "hint": "关＝只看不留痕迹；开了才允许点赞、评论这类操作" },
+      { "key": "write", "label": "能不能动你的号", "on": false, "hint": "关＝只看不留痕迹；开了才允许点赞、评论这类操作" },
       { "key": "autoBrowse", "label": "自己去刷视频", "on": true, "hint": "默认关" },
       { "key": "autoShare", "label": "分享草稿送主人确认", "on": true, "hint": "只是送审，不自动群发" },
-      { "key": "dmAutoReply", "label": "私信自动回复", "on": false, "hint": "默认关；只对显式绑定的主人账号" },
-      { "key": "fallbackEnabled", "label": "写操作失败降级话术", "on": true, "hint": "默认开；话术模板在配置里改" }
+      { "key": "dmAutoReply", "label": "回 B 站 / 抖音私信", "on": false, "hint": "默认关；只对显式绑定的主人账号" },
+      { "key": "fallbackEnabled", "label": "做不到时说一声", "on": true, "hint": "默认开；话术模板在配置里改" }
     ],
     "capabilities": [
       { "site": "bili", "siteLabel": "B 站", "action": "like", "label": "可用", "supported": true, "reason": "", "lastFailureAt": 0 },
@@ -228,7 +228,7 @@
     ],
     "config": [
       { "key": "groups", "label": "哪些群能用", "kind": "list", "value": ["10***01"] },
-      { "key": "write", "label": "大肥鱼能不能动你的号", "kind": "flag", "value": false },
+      { "key": "write", "label": "能不能动你的号", "kind": "flag", "value": false },
       { "key": "auto", "label": "旧键：每日自动浏览", "kind": "flag", "value": false },
       { "key": "daily", "label": "旧键：每日额度", "kind": "number", "value": 3 },
       { "key": "requests", "label": "旧键：每日申请次数", "kind": "number", "value": 5 }

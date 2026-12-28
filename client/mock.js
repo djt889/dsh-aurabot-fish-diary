@@ -136,7 +136,7 @@ globalThis.__FISH_MOCK__ = {
     "switches": [
       {
         "key": "write",
-        "label": "大肥鱼能不能动你的号",
+        "label": "能不能动你的号",
         "on": false,
         "hint": "关＝只看不留痕迹；开了才允许点赞、评论这类操作"
       },
@@ -154,13 +154,13 @@ globalThis.__FISH_MOCK__ = {
       },
       {
         "key": "dmAutoReply",
-        "label": "私信自动回复",
+        "label": "回 B 站 / 抖音私信",
         "on": false,
         "hint": "默认关；只对显式绑定的主人账号"
       },
       {
         "key": "fallbackEnabled",
-        "label": "写操作失败降级话术",
+        "label": "做不到时说一声",
         "on": true,
         "hint": "默认开；话术模板在配置里改"
       }
@@ -974,7 +974,7 @@ globalThis.__FISH_MOCK__ = {
       },
       {
         "key": "write",
-        "label": "大肥鱼能不能动你的号",
+        "label": "能不能动你的号",
         "kind": "flag",
         "value": false
       },

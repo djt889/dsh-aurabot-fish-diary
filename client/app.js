@@ -27,6 +27,64 @@
   }
   var ALLOWED_ATTRS = { 'class': 1, 'id': 1, 'href': 1, 'target': 1, 'rel': 1, 'title': 1, 'type': 1, 'role': 1, 'tabindex': 1, 'aria-label': 1, 'aria-pressed': 1, 'aria-hidden': 1, 'data-page': 1, 'data-goto': 1, 'data-action': 1, 'data-confirm': 1, 'data-filter': 1, 'data-value': 1, 'data-id': 1, 'data-site': 1, 'data-accept': 1, 'data-reason': 1, 'data-role': 1 }
 
+  // ── 跟随 AuraBot 控制台配色 ────────────────────────────────────────────
+  // 控制台把插件页放在 iframe 里，URL 带 ?mode=light|dark，加载完还会 postMessage
+  // {type:'aurabot:theme', mode, colors:{canvas,panel,...}}。这里只认这一种消息，
+  // 只把「看起来像颜色」的字符串写进 :root 的同名 CSS 变量，别的一律不理。
+  var THEME_TOKENS = {
+    canvas: '--canvas', panel: '--panel', surface: '--surface', sunk: '--sunk',
+    ink: '--ink', sub: '--sub', dim: '--dim',
+    acc: '--acc', accFill: '--acc-fill', accInk: '--acc-ink', accWash: '--acc-wash', eye: '--eye',
+    ok: '--ok', okBg: '--ok-bg', warn: '--warn', warnBg: '--warn-bg',
+    err: '--err', errBg: '--err-bg', off: '--off', offBg: '--off-bg',
+  }
+  // 只放行 #rgb / #rrggbb(aa) / rgb() / rgba() / hsl() / hsla() / oklch() 这类纯颜色写法，
+  // 挡掉 url(...)、var(...)、分号、花括号这些能撑开样式表的东西。
+  var COLOR_RE = /^(#[0-9a-f]{3,8}|(rgb|rgba|hsl|hsla|oklch|oklab|lab|lch|color)\([0-9a-z%.,\/ +-]{1,80}\))$/i
+
+  function applyMode(mode) {
+    var root = doc.documentElement
+    if (!root) return
+    if (mode === 'dark' || mode === 'light') root.setAttribute('data-mode', mode)
+  }
+
+  function applyColors(colors) {
+    var root = doc.documentElement
+    if (!root || !root.style || !colors || typeof colors !== 'object') return
+    for (var key in THEME_TOKENS) {
+      if (!Object.prototype.hasOwnProperty.call(colors, key)) continue
+      var v = colors[key]
+      if (typeof v !== 'string') continue
+      v = v.trim()
+      if (!COLOR_RE.test(v)) continue
+      root.style.setProperty(THEME_TOKENS[key], v)
+    }
+  }
+
+  /** 来源判断：同源的消息直接收；跨源时只认当前页的父窗口（控制台 iframe 宿主）。 */
+  function trustedThemeSource(event) {
+    if (!event) return false
+    if (event.origin === globalThis.location.origin) return true
+    var parent = null
+    try { parent = globalThis.parent } catch (e) { parent = null }
+    return Boolean(parent && parent !== globalThis && event.source === parent)
+  }
+
+  function onThemeMessage(event) {
+    var data = event && event.data
+    if (!data || typeof data !== 'object' || data.type !== 'aurabot:theme') return
+    if (!trustedThemeSource(event)) return
+    applyMode(typeof data.mode === 'string' ? data.mode : '')
+    applyColors(data.colors)
+  }
+
+  function initTheme() {
+    // 没带 mode 时用 CSS 里的系统深浅色兜底
+    var m = /[?&]mode=(dark|light)(?:[&#]|$)/.exec(String(globalThis.location && globalThis.location.href || ''))
+    if (m) applyMode(m[1])
+    if (typeof globalThis.addEventListener === 'function') globalThis.addEventListener('message', onThemeMessage)
+  }
+
   var ui = {
     page: '',
     status: 'loading',
@@ -516,6 +574,7 @@
   }
 
   function start() {
+    initTheme()
     boot()
     doc.addEventListener('click', onClick)
     var refreshBtn = doc.getElementById('refresh-btn')
@@ -530,5 +589,8 @@
   if (doc.readyState === 'loading') doc.addEventListener('DOMContentLoaded', start)
   else start()
 
-  globalThis.FishPanelApp = { ui: ui, go: go, refresh: refresh, submitPending: submitPending, toDom: toDom, payloadOf: payloadOf }
+  globalThis.FishPanelApp = {
+    ui: ui, go: go, refresh: refresh, submitPending: submitPending, toDom: toDom, payloadOf: payloadOf,
+    onThemeMessage: onThemeMessage, applyColors: applyColors, THEME_TOKENS: THEME_TOKENS,
+  }
 })()

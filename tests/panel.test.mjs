@@ -1401,6 +1401,48 @@ test('client/app.js 在轻量 DOM 模拟下可挂载十页并处理动作二次�
   assert.equal(app.ui.state.viewer.canApprove, false)
 })
 
+test('client/app.js 跟随 AuraBot 主题：只收 aurabot:theme，只写像颜色的值，来源要同源或父窗口', () => {
+  const props = {}
+  const attrs = {}
+  const root = { style: { setProperty: (k, v) => { props[k] = v } }, setAttribute: (k, v) => { attrs[k] = v } }
+  const listeners = {}
+  const parent = {}
+  const doc = {
+    readyState: 'complete', documentElement: root,
+    createElement: () => ({ appendChild() {}, setAttribute() {}, addEventListener() {}, style: {} }),
+    createTextNode: () => ({}), createDocumentFragment: () => ({ appendChild() {} }),
+    getElementById: () => null, querySelector: () => null, addEventListener() {},
+  }
+  const sandbox = {
+    document: doc, parent, console,
+    location: { hash: '', href: 'http://127.0.0.1:4560/fish/panel/?mode=dark', origin: 'http://127.0.0.1:4560' },
+    addEventListener: (t, fn) => { listeners[t] = fn },
+  }
+  sandbox.globalThis = sandbox
+  vm.createContext(sandbox)
+  for (const f of ['core.js', 'mock.js', 'app.js']) vm.runInContext(readFileSync(join(CLIENT, f), 'utf8'), sandbox, { filename: 'client/' + f })
+  assert.equal(attrs['data-mode'], 'dark', 'URL 里的 mode 先定深浅')
+  assert.equal(typeof listeners.message, 'function')
+  const send = (data, origin, source) => listeners.message({ data, origin, source })
+  // 陌生来源（既不同源也不是父窗口）不理
+  send({ type: 'aurabot:theme', mode: 'light', colors: { canvas: '#000000' } }, 'https://evil.test', {})
+  assert.equal(props['--canvas'], undefined)
+  assert.equal(attrs['data-mode'], 'dark')
+  // 别的消息类型不理
+  send({ type: 'other', colors: { canvas: '#000000' } }, 'http://127.0.0.1:4560', parent)
+  assert.equal(props['--canvas'], undefined)
+  // 父窗口发来：颜色写入，非颜色/非白名单键丢掉
+  send({ type: 'aurabot:theme', mode: 'light', colors: {
+    canvas: '#F4F3EC', accFill: 'rgb(102, 88, 212)', ink: 'red;}body{display:none', sub: 'url(https://x/a.png)',
+    dim: 12, evil: '#fff', okBg: ' #DEF4EC ',
+  } }, 'http://0.0.0.0:5140', parent)
+  assert.equal(attrs['data-mode'], 'light')
+  assert.equal(props['--canvas'], '#F4F3EC')
+  assert.equal(props['--acc-fill'], 'rgb(102, 88, 212)')
+  assert.equal(props['--ok-bg'], '#DEF4EC')
+  for (const k of ['--ink', '--sub', '--dim', '--evil']) assert.equal(props[k], undefined, k + ' 不应被写入')
+})
+
 test('H2 客户端 live 模式：写动作 POST 带 x-fish-panel-token（取自 __FISH_BOOT__.token）；GET /state 不带令牌', async () => {
   const makeNode = (tag) => {
     const node = {

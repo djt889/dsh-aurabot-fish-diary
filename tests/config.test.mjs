@@ -121,6 +121,7 @@ test('设置分组：按页签分（常用/自己刷视频/B 站/抖音/群友/�
     if (hiddenKey(key)) { assert.equal(meta.hidden, true, key); continue }
     assert.ok(LABELS[key], `${key} 缺大白话标题`)
     assert.equal(meta.title, LABELS[key][0], key)
+    assert.ok(meta.title.length <= 12, `${key} 标题太长，细节放说明里`)
     assert.equal(meta.visibleWhen, undefined, key)
   }
   // 下拉项：选项值覆盖原默认值，默认值不变
