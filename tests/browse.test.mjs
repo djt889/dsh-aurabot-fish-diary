@@ -10,6 +10,7 @@ import { createInterests } from '../lib/interests/index.mjs'
 import { createSchedule, robotKeyOf } from '../lib/schedule/index.mjs'
 import { createBrowse, exploreQuota, mixCandidates, normalizeSite, MAX_PREVIEW_ITEMS } from '../lib/browse/index.mjs'
 import { stableKey } from '../lib/core/ids.mjs'
+import { CASUAL_SHARE_LINES } from '../lib/core/casual.mjs'
 import { fakeClock } from './helpers/fakes.mjs'
 import {
   tempStorePath,
@@ -231,7 +232,9 @@ test('run：auto 在 autoBrowse=false 时完全不执行；manual:true / trigger
   assert.equal(draft.video.videoId, bvid(1))
   assert.equal(draft.video.title, 'B站视频1')
   assert.equal(draft.video.author, 'UP主1')
-  assert.ok(draft.reason.includes('B站视频1'))
+  // 2026-12-28：保底话口语化，不复述标题、不再是「浏览时觉得不错：标题」
+  assert.ok(CASUAL_SHARE_LINES.includes(draft.reason), draft.reason)
+  assert.ok(!draft.reason.includes('B站视频1'))
   assert.equal(w.sharecenter.publish.calls.length, 0, '自动浏览绝不调用 publish')
   assert.equal(w.notify.block.calls.length, 0)
 })
