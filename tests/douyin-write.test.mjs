@@ -145,9 +145,9 @@ function fakeDouyin(opt = {}) {
             url: st.url,
             title: '',
             guard: { ...st.guard },
-            video: { scope: st.videoScope && !!onVideo, ids: onVideo ? [onVideo] : [] },
-            like: { found: st.like.found, state: st.like.state, selector: st.like.found ? st.like.selector : null },
-            collect: { found: st.collect.found, state: st.collect.state, selector: st.collect.found ? st.collect.selector : null },
+            video: { scope: st.videoScope && !!onVideo, ids: onVideo ? [onVideo] : [], ...(opt.scopeSelector && onVideo ? { scopeKind: 'detail', scopeSelector: opt.scopeSelector } : {}) },
+            like: { found: st.like.found, state: st.like.state, selector: st.like.found ? st.like.selector : null, hidden: st.like.hidden === true },
+            collect: { found: st.collect.found, state: st.collect.state, selector: st.collect.found ? st.collect.selector : null, hidden: st.collect.hidden === true },
             comment: {
               iconFound: st.commentIcon,
               iconSelector: st.commentIcon ? SELECTORS.commentIcon[0] : null,
@@ -731,6 +731,19 @@ test('点赞成功（无 page.click）：snapshot → click-await → 确认快�
   assert.deepEqual(ca.arg.endpoints, ['/commit/item/digg/'])
   assert.equal(fake.st.like.state, 'yes')
   assert.equal(fake.ops[0].arg, `https://www.douyin.com/video/${VIDEO_ID}`)
+  assert.equal(fake.clickCalls.length, 0)
+})
+
+test('2026-12-28 新版视频页：点赞按钮收起（hidden）时不用 page.click，走页面内点击并带作用域，只点一次', async () => {
+  const { writer, fake } = makeWriter({ page: { withClick: true, scopeSelector: '[data-e2e="video-detail"]', like: { hidden: true }, collect: { hidden: true } } })
+  const res = await writer.executors().like.execute(LIKE_INTENT)
+  assert.equal(res.ok, true, JSON.stringify(res))
+  assert.equal(fake.clickCalls.length, 0, '收起的按钮真实鼠标点不到，不该用 page.click')
+  assert.equal(countOp(fake, 'click-await'), 1)
+  const ca = fake.ops.find((o) => o.op === 'click-await')
+  assert.equal(ca.arg.scope, '[data-e2e="video-detail"]')
+  const fav = await writer.executors().favorite.execute(FAV_INTENT)
+  assert.equal(fav.ok, true, JSON.stringify(fav))
   assert.equal(fake.clickCalls.length, 0)
 })
 
