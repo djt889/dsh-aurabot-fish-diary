@@ -2,12 +2,13 @@
  * 2026-12-28 主人：转发的评论里带的表情包、图片没转出来。
  *  - 解析：评论配图 image_list 也带出来（纯图没字的评论不再被丢）
  *  - 评论池（understand / autoact）：带表情/配图的评论留下，给模型看时标「[配图]」「[表情:名字]」
- *  - 分享执行器：抖音评论卡片发成后把图补发（sendSticker 的 file 上传）；QQ 没评论卡片，只发图不贴原文
+ *  - 分享执行器：抖音评论卡片发成后不再补发图（同日主人改口：要一起转过来，不是额外补图；卡片塞不进图）；
+ *    QQ 没评论卡片，评论的图放一条消息发，不贴原文
  */
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { parseCommentsPayload, commentImages } from '../lib/adapters/douyin/parse.mjs'
-import { commentLabel, commentMediaOf, sendCommentMediaDouyin } from '../lib/understand/comment-media.mjs'
+import { commentLabel, commentMediaOf } from '../lib/understand/comment-media.mjs'
 import { createUnderstand } from '../lib/understand/index.mjs'
 import { createAutoAct } from '../lib/autoact/index.mjs'
 import { openStore } from '../lib/store/index.mjs'
@@ -78,18 +79,7 @@ test('autoact：纯图评论进候选，模型看到「[配图]」；挑中它�
   assert.deepEqual(r.forward.media, [{ type: 'image', url: PIC(1) }])
 })
 
-test('sendCommentMediaDouyin：每张图一次 sendSticker({file})，幂等键各带序号；下载失败的跳过记原因', async () => {
-  const calls = []
-  const writer = { async sendSticker(intent) { calls.push(intent); return { ok: true } } }
-  const saved = { [PIC(1)]: 'C:/tmp/a.jpg', [PIC(2)]: '' }
-  const out = await sendCommentMediaDouyin(writer, { target: { chatId: 'S' }, idempotencyKey: 'k' }, [{ type: 'image', url: PIC(1) }, { type: 'image', url: PIC(2) }], { save: async (u) => saved[u] })
-  assert.deepEqual(out, [{ ok: true }, { ok: false, code: 'DOWNLOAD_FAILED' }])
-  assert.equal(calls.length, 1)
-  assert.deepEqual(calls[0].payload, { file: 'C:/tmp/a.jpg' })
-  assert.equal(calls[0].idempotencyKey, 'k:img0')
-})
-
-test('分享执行器：抖音评论卡片发成后补发评论里的图；卡片没发成不补；QQ 发图不贴评论原文', async () => {
+test('分享执行器：抖音评论卡片发成后不补发评论里的图；QQ 评论的图一条消息发、不贴评论原文', async () => {
   const realFetch = globalThis.fetch
   globalThis.fetch = async () => new Response(Buffer.from('GIF89a'), { status: 200, headers: { 'content-type': 'image/gif' } })
   try {
@@ -122,16 +112,20 @@ test('分享执行器：抖音评论卡片发成后补发评论里的图；卡�
     runtime.douyinWrite.sendSticker = async (intent) => { used.push(['img', /\.gif$/.test(intent.payload.file)]); return { ok: true } }
     const dy = { platform: 'douyin', kind: 'dm', chatId: 'MS4wLjABAAAAownerSecUid' }
     assert.equal((await share(dy, dyComment, 'img-dy')).status, 'done')
-    assert.deepEqual(used, ['ccard', ['img', true]], 'commentMedia 过了审批单字段白名单，卡片后补图')
+    assert.deepEqual(used, ['ccard'], '卡片发成也不再另外补图')
     used.length = 0
     card = { ok: false, uncertain: true, definitelyNotSent: false, code: 'UNKNOWN_SENT', message: '不确定' }
     assert.equal((await share(dy, dyComment, 'img-dy-unknown')).status, 'unknown')
-    assert.deepEqual(used, ['ccard'], '卡片不确定就不补图')
+    assert.deepEqual(used, ['ccard'], '卡片不确定也不补图')
+    used.length = 0
+    card = { ok: false, definitelyNotSent: true, code: 'X', message: '没发出' }
+    assert.equal((await share(dy, dyComment, 'img-dy-fail')).status, 'done')
+    assert.deepEqual(used, ['ccard', 'card'], '卡片确定没发出改发视频，也不补图')
 
     const qq = { platform: 'qq', kind: 'private', botId: 'bot1', chatId: '10001' }
     assert.equal((await share(qq, { ...dyComment, order: ['video', 'comment'] }, 'img-qq')).status, 'done')
     const imgs = sent.filter((c) => Array.isArray(c) && c.some((x) => x.type === 'image' && String(x.data.file).startsWith('base64://')))
-    assert.equal(imgs.length, 1, 'QQ 收到评论里的图')
+    assert.equal(imgs.length, 1, 'QQ 收到评论里的图，就一条消息')
     assert.ok(!sent.some((c) => typeof c === 'string' && c.includes('[配图]')), '不贴评论原文')
   } finally { globalThis.fetch = realFetch }
 })

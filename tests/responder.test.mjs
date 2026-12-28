@@ -1181,6 +1181,27 @@ test('主人发抖音视频：像朋友一样先反应再点评；模型说喜�
   assert.deepEqual(w7.gateway.calls.map((c) => c.action), ['like'], '不发文字')
   assert.equal(shared.length, 1)
   assert.deepEqual(o7.reacted, [{ action: 'like', ok: true }, { action: 'forward', ok: true }])
+
+  // 2026-12-28：先定视频基调，评论只挑对味的；转了评论说的是视频的感受，不准评价评论
+  assert.match(asked.at(-1).system, /基调/)
+  assert.match(asked.at(-1).system, /"mood"/)
+  assert.match(asked.at(-1).system, /不挑抖机灵、不挑吐槽制作/)
+  assert.match(asked.at(-1).system, /不许评价这条评论本身/)
+
+  // 那句话复述了评论（「是在超度」连着 4 字）：卡片转成就只甩卡片，这句不发，赞照点
+  reply = '{"reply":"是在超度 这评论给我看饿了","like":true,"comment_pick":2}'
+  shared.length = 0
+  const w8 = makeWorld({ config: cfg, ask, douyinWrite, understand })
+  const o8 = await w8.responder.handle(douyinDm(`看看 ${DY_URL}`))
+  assert.deepEqual(w8.gateway.calls.map((c) => c.action), ['like'], '复述评论的那句不发')
+  assert.equal(shared.length, 1)
+  assert.deepEqual(o8.reacted, [{ action: 'forward', ok: true }, { action: 'like', ok: true }])
+  // 卡片没转成：这句照说（主人至少收到点东西）
+  cardResult = { ok: false, definitelyNotSent: true }
+  const w9 = makeWorld({ config: cfg, ask, douyinWrite, understand })
+  const o9 = await w9.responder.handle(douyinDm(`看看 ${DY_URL}`))
+  assert.deepEqual(w9.gateway.calls.map((c) => [c.action, c.payload?.text ?? '']), [['dmReply', '是在超度 这评论给我看饿了'], ['like', '']])
+  assert.deepEqual(o9.reacted, [{ action: 'forward', ok: false }, { action: 'like', ok: true }])
 })
 
 test('私信回复接人格卡：system 用框架人格正文 + 私信场景；最近几轮放进 history；||| 拆成几条发，[沉默] 不回', async () => {

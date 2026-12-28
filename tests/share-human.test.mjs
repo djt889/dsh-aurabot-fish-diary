@@ -8,7 +8,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { createAutoAct } from '../lib/autoact/index.mjs'
 import { openStore } from '../lib/store/index.mjs'
-import { CASUAL_SHARE_LINES, REPORT_OPENERS, pickOne, splitNote } from '../lib/core/casual.mjs'
+import { CASUAL_SHARE_LINES, REPORT_OPENERS, pickOne, splitNote, echoesComment } from '../lib/core/casual.mjs'
 import { fakeClock } from './helpers/fakes.mjs'
 import { tempStorePath } from './fixtures/browse/fixtures.mjs'
 import { makeAppRuntime } from './helpers/app-fixtures.mjs'
@@ -29,6 +29,11 @@ test('提示词：口语短句、可分两条、可提问；禁报告腔；最�
   assert.match(system, /带个问题/)
   assert.match(system, /不要写「原因：」/)
   assert.match(system, /不要复述标题/)
+  // 2026-12-28：先定视频味道，评论只挑对味的；转评论后的话是视频的感受，不复述/不评价评论
+  assert.match(system, /是什么味道/)
+  assert.match(system, /不挑吐槽制作/)
+  assert.match(system, /不许评价这条评论本身/)
+  assert.doesNotMatch(system, /「这评论绝了」「他说得好对」）；/)
   assert.match(text, /你最近发给主人的话/)
   assert.match(text, /哈哈哈你看这个/)
   assert.equal(r.shareWhy, '笑死||这猫跟你一个德行')
@@ -61,6 +66,16 @@ test('保底话：口语几种、按视频稳定挑、不复述标题；|| 拆�
   assert.ok(many.size >= 3, '不同视频开头会换')
   assert.deepEqual(splitNote('笑死 || 这猫跟你一个德行||第三条'), ['笑死', '这猫跟你一个德行'])
   assert.deepEqual(splitNote(''), [])
+})
+
+test('echoesComment：去空白/标点/[表情码] 后连着 4 字一样算复述；叠字语气不算', () => {
+  assert.equal(echoesComment('一抿就脱骨 这评论给我看饿了', '感觉一抿就脱骨'), true, '主人截图那句')
+  assert.equal(echoesComment('一，抿 就[笑哭]脱', '感觉一抿就脱骨'), true, '标点空白表情码都去掉再比')
+  assert.equal(echoesComment('我真的会哭', '女主每天来15分钟，就为了陪他'), false)
+  assert.equal(echoesComment('一抿就', '感觉一抿就脱骨'), false, '三个字不算')
+  assert.equal(echoesComment('哈哈哈哈哈', '哈哈哈哈哈哈笑死'), false, '叠字语气不算复述')
+  assert.equal(echoesComment('', '感觉一抿就脱骨'), false)
+  assert.equal(echoesComment('AI的技术', 'ai的技术已经够强了'), true, '大小写不敏感')
 })
 
 test('执行器：那句话用 || 分两条短消息发（抖音私信，幂等键各不同）', async () => {

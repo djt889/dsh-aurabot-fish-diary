@@ -460,6 +460,17 @@ test('分享观后感：三个渠道卡片发出后补一条评语；评语失�
   assert.deepEqual(used.map((u) => u[0]), ['dm', 'ccard', 'card'])
   shareResult = { ok: true, receipt: { id: 'share:3', at: clock.now() } }
 
+  // 2026-12-28 那句话复述了评论（连着 4 字一样）：就算排在前面也先发卡片，卡片转成就不发这句；卡片没转成改发视频时照说
+  const ECHO = '是在超度 这评论绝了||你也来一刀'
+  cardResult = { ok: true, receipt: { id: 'cshare:3', at: clock.now() } }
+  used.length = 0
+  assert.equal((await share(dy, { ...dyComment, reason: ECHO, order: ['why', 'comment'] }, 'cmt-echo')).status, 'done')
+  assert.deepEqual(used.map((u) => [u[0], u[0] === 'dm' ? u[1] : '']), [['ccard', ''], ['dm', '你也来一刀']], '复述那条不发，另一条照发')
+  cardResult = { ok: false, definitelyNotSent: true, code: 'PLATFORM_NO_UI', message: '没找到' }
+  used.length = 0
+  assert.equal((await share(dy, { ...dyComment, reason: ECHO }, 'cmt-echo-fail')).status, 'done')
+  assert.deepEqual(used.map((u) => [u[0], u[0] === 'dm' ? u[1] : '']), [['ccard', ''], ['card', ''], ['dm', '是在超度 这评论绝了'], ['dm', '你也来一刀']])
+
   // B 站私信带评论：B 站没有评论卡片，只发理由和链接，不贴评论原文（主人 2026-12-25），回执认链接那条
   calls.length = 0
   runtime.accounts.biliApp.sendMsg = async (m) => { calls.push(m); return okMsg() }
